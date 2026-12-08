@@ -309,6 +309,118 @@ def test_task_change_calls_keep_combo_disabled_while_running(start_win):
     assert combo.isEnabled() is False
 
 
+# ── C2：初始化期間（_loop 尚未建立）──────────────────────────────────────
+
+
+def test_update_edit_enabled_during_init_keeps_combo_disabled(start_win):
+    """_is_starting=True 且 _loop=None 時，即使 caller 傳 True 也不得啟用。"""
+    win = start_win
+    combo = win._window_combo
+    win._start_loop(group_ids=["g1"])
+
+    assert win._is_starting is True
+    assert win._loop is None
+    assert combo.isEnabled() is False
+
+    win._update_edit_enabled(True)
+    assert combo.isEnabled() is False
+
+
+def test_task_change_during_init_does_not_reenable_combo(start_win, write_task):
+    """初始化期間切換任務：_on_task_changed 的 _update_edit_enabled(True) 不得解鎖選單。"""
+    win = start_win
+    combo = win._window_combo
+    win._start_loop(group_ids=["g1"])
+    write_task("t2", [])
+    assert combo.isEnabled() is False
+
+    win._on_task_changed("t2")
+
+    assert win._is_starting is True
+    assert win._loop is None
+    assert combo.isEnabled() is False
+
+
+def test_init_failure_clears_starting_and_restores_combo(start_win):
+    win = start_win
+    combo = win._window_combo
+    win._start_loop(group_ids=["g1"])
+    assert win._is_starting is True
+
+    win._on_init_finished(False, "初始化失敗")
+
+    assert win._is_starting is False
+    assert combo.isEnabled() is True
+    win._update_edit_enabled(True)
+    assert combo.isEnabled() is True
+
+
+def test_start_exception_clears_starting_and_restores_combo(start_win):
+    win = start_win
+    combo = win._window_combo
+    _FakeInitWorker.start_error = RuntimeError("boom")
+    try:
+        with pytest.raises(RuntimeError):
+            win._start_loop(group_ids=["g1"])
+    finally:
+        _FakeInitWorker.start_error = None
+
+    assert win._is_starting is False
+    assert combo.isEnabled() is True
+    win._update_edit_enabled(True)
+    assert combo.isEnabled() is True
+
+
+def test_success_clears_starting_and_keeps_combo_disabled(start_win):
+    win = start_win
+    combo = win._window_combo
+    win._start_loop(group_ids=["g1"])
+    win._on_init_finished(True, "")
+
+    assert win._is_starting is False
+    assert win._loop is not None
+    assert combo.isEnabled() is False
+
+
+@pytest.mark.parametrize("which", ["refresh", "restore"])
+def test_blocked_signal_state_is_preserved(real_mainwindow, monkeypatch, which):
+    """呼叫前已 blockSignals → 呼叫後仍維持 blocked。"""
+    win = real_mainwindow
+    _patch_windows(monkeypatch, ["A", "B"])
+    cfg = win._load_config()
+    cfg["last_window"] = "B"  # 讓 _restore_last_state 進入 blockSignals 分支
+    assert win._save_config(cfg)
+    combo = win._window_combo
+    assert combo.blockSignals(True) is False  # 前一個狀態確實為未阻擋
+    try:
+        if which == "refresh":
+            win._refresh_window_list()
+        else:
+            win._restore_last_state()
+        assert combo.signalsBlocked() is True
+    finally:
+        combo.blockSignals(False)
+
+
+@pytest.mark.parametrize("which", ["refresh", "restore"])
+def test_unblocked_signal_state_is_preserved(real_mainwindow, monkeypatch, which):
+    """呼叫前未阻擋 → 呼叫後仍維持未阻擋。"""
+    win = real_mainwindow
+    _patch_windows(monkeypatch, ["A", "B"])
+    cfg = win._load_config()
+    cfg["last_window"] = "B"
+    assert win._save_config(cfg)
+    combo = win._window_combo
+    assert combo.signalsBlocked() is False
+
+    if which == "refresh":
+        win._refresh_window_list()
+    else:
+        win._restore_last_state()
+
+    assert combo.signalsBlocked() is False
+
+
 # ── D：正常功能不受影響 ────────────────────────────────────────────────────
 
 

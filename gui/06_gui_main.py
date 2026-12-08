@@ -6268,7 +6268,7 @@ class MainWindow(QMainWindow):
         if last_win:
             combo = self._window_combo
             idx = combo.findText(last_win)
-            combo.blockSignals(True)
+            was_blocked = combo.blockSignals(True)
             try:
                 if idx >= 0:
                     self._applying_task_window = True
@@ -6282,7 +6282,7 @@ class MainWindow(QMainWindow):
                     combo.setPlaceholderText(T("status.last_window_not_found", title=last_win))
                     self._status_bar.showMessage(T("status.last_window_not_found", title=last_win))
             finally:
-                combo.blockSignals(False)
+                combo.blockSignals(was_blocked)
         last_task = config.get("last_task", "")
         if last_task:
             idx = self._task_combo.findText(last_task)
@@ -6800,7 +6800,7 @@ class MainWindow(QMainWindow):
         previous = combo.currentText()
         # clear()/addItem() 會自動改 currentIndex 並發 currentTextChanged；
         # 那兩個訊號會寫 last_window 與任務綁定，刷新清單時必須完全靜默。
-        combo.blockSignals(True)
+        was_blocked = combo.blockSignals(True)
         try:
             combo.clear()
             windows = list_windows()
@@ -6818,7 +6818,7 @@ class MainWindow(QMainWindow):
                 if previous:
                     combo.setPlaceholderText(T("status.last_window_not_found", title=previous))
         finally:
-            combo.blockSignals(False)
+            combo.blockSignals(was_blocked)
 
     # === Last window ===
     def _on_window_changed(self, title: str):
@@ -9710,8 +9710,9 @@ class MainWindow(QMainWindow):
         try:
             self._init_worker.start()
         except Exception:
-            # 連執行緒都起不來 → 同樣要恢復 Debug 閘門與目標視窗選單，
+            # 連執行緒都起不來 → 清除初始化狀態並恢復 Debug 閘門與目標視窗選單，
             # 否則兩者會永久停用（例外照原樣往外拋，語意不變）。
+            self._is_starting = False
             self._set_debug_run_active(False)
             self._window_combo.setEnabled(True)
             self._restore_window_if_minimized_for_loop()
@@ -10073,9 +10074,11 @@ class MainWindow(QMainWindow):
         self._del_rule_btn.setEnabled(editing)
         self._debug_btn.setEnabled(editing)
 
-        # 主循環已綁定目標視窗（截圖／輸入後端）；執行期間不得切換。
-        # 任務載入等呼叫點傳入的 enabled 已含 is_running 判斷，這裡再擋一層。
-        self._window_combo.setEnabled(enabled and not (self._loop and self._loop.is_running))
+        # 目標視窗在 InitWorker 啟動當下就已綁定給截圖／輸入後端；
+        # _loop 要等 InitWorker 成功才建立，故初始化期間 (_is_starting) 也必須擋。
+        self._window_combo.setEnabled(
+            enabled and not self._is_starting and not (self._loop and self._loop.is_running)
+        )
         self._task_combo.setEnabled(enabled)
         self._task_new_btn.setEnabled(enabled)
         self._task_del_btn.setEnabled(enabled)

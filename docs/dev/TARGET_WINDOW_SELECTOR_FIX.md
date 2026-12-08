@@ -126,3 +126,64 @@ uv run python -m pytest --no-cov -q
 - Commit：`fix: 穩定目標視窗選取並於主循環執行期間停用`
 - Push：`origin/master`（`https://github.com/Sid-1996/ocr-trigger-clicker.git`）
 - 完成後：與 `origin/master` 同步，工作區乾淨。
+
+---
+
+## 九、補正紀錄：初始化期間保護與 blockSignals 狀態恢復（2026-12-09）
+
+### 9.1 根因
+
+`_update_edit_enabled()` 原本只用 `enabled and not (self._loop and self._loop.is_running)` 判斷目標視窗選單。但 `_loop` 要等 `InitWorker` 成功完成才建立；在 `_start_loop()` 設 `_is_starting = True`（`:9680`）到 `_on_init_finished()`（`:9758`）之間，`_loop is None`。此時 `_on_task_changed()`（`:7055`）的 `_update_edit_enabled(not (self._loop and self._loop.is_running))`（`:7104`／`:7145`）會傳入 `True`，把已在 `_start_loop()` 停用的選單重新啟用，而目標視窗其實已綁定給正在初始化的截圖／輸入後端。
+
+另外，`_refresh_window_list()` 與 `_restore_last_state()` 原本固定 `blockSignals(False)`，會覆蓋呼叫前既有的阻擋狀態。實測 PyQt6 `QObject.blockSignals(block)` 回傳的是**呼叫前的狀態**：未阻擋時回 `False`，已阻擋時回 `True`，因此可直接拿回傳值還原。
+
+### 9.2 修正位置
+
+| 檔案 | 位置 | 修正 |
+|---|---|---|
+| `gui/06_gui_main.py` | `:6271`／`:6285`、`:6803`／`:6821` | `was_blocked = combo.blockSignals(True)`；`finally: combo.blockSignals(was_blocked)`，保留呼叫前狀態 |
+| `gui/06_gui_main.py` | `:10063` 的 `_update_edit_enabled()` | 選單啟用條件加入 `not self._is_starting` |
+| `gui/06_gui_main.py` | `:9715` 的 `InitWorker.start()` 例外路徑 | 補 `self._is_starting = False`；原本只還原 Debug 閘門與選單，忘記清初始化旗標，會讓新判斷永久停用選單 |
+| `tests/test_gui_save_safety.py` | `_edit_widgets()` | fake 補 `_is_starting=False` |
+| `tests/test_target_window_selector.py` | 新增 9 項 | 初始化期間保護、`_is_starting` 狀態轉換、blockSignals 前後狀態 |
+
+`_is_starting` 完整轉換：
+
+- `__init__`（`:6022`）：`False`
+- `_start_loop()` 通過所有驗證、準備啟動 worker 前（`:9680`）：`True`
+- `InitWorker.start()` 例外（`:9715`）：`False`（本次補上）＋選單 `setEnabled(True)`
+- `_on_init_finished()` 開頭（`:9761`）：`False`；成功後 `_loop` 建立，`_update_edit_enabled(False)` 持續停用；失敗則 `setEnabled(True)`
+- `_stop_loop()` 開頭（`:9799`）：`False`，`_loop=None` 後 `_update_edit_enabled(True)` 恢復啟用
+- `_toggle_start()` 暫停／恢復不碰此旗標也不呼叫 `_update_edit_enabled`，選單維持停用
+
+### 9.3 新增測試與驗證
+
+- `_is_starting=True`、`_loop=None` 時呼叫 `_update_edit_enabled(True)`，真實 `isEnabled()` 仍為 `False`
+- 初始化期間切換任務（`write_task("t2", [])` → `_on_task_changed("t2")`），選單不重新啟用
+- 初始化失敗後 `_is_starting` 清除且選單可正常恢復
+- `InitWorker.start()` 例外後 `_is_starting` 清除且選單可正常恢復
+- 初始化成功後 `_is_starting` 清除、選單仍停用
+- 呼叫前已 `blockSignals(True)` 時，`_refresh_window_list()`／`_restore_last_state()` 結束後仍 `signalsBlocked() is True`（兩路徑皆把 config `last_window` 設為有效值，確保真的進入 blockSignals 分支）
+- 呼叫前未阻擋時，兩函式結束後仍 `signalsBlocked() is False`
+
+`tests/test_target_window_selector.py` 由 13 項增至 22 項。回歸實證：暫時反向套用本次 source patch 後為 **4 failed / 18 passed**（初始化期間被誤啟用、start 例外未清旗標、blockSignals 狀態被覆蓋），恢復後 **22 passed**；另針對兩條 blockSignals 路徑單獨反向對照為 **2 failed / 2 passed**。
+
+### 9.4 實際命令與結果
+
+```powershell
+uv run ruff check --fix gui/06_gui_main.py tests/test_target_window_selector.py tests/test_gui_save_safety.py   # All checks passed!
+uv run ruff format gui/06_gui_main.py tests/test_target_window_selector.py tests/test_gui_save_safety.py        # 3 files left unchanged
+uv run python -m pytest --no-cov -q tests/test_target_window_selector.py     # 22 passed in 9.15s
+uv run ruff check .                                                           # All checks passed!
+uv run ruff format --check .                                                  # 1 file would be reformatted（_version.py baseline）、180 files already formatted
+uv run python -m pytest --no-cov -q                                           # 1922 passed, 13 skipped, 2 warnings in 213.49s (0:03:33)
+```
+
+`_version.py` 的格式化提示為既有 baseline，本次對該檔 `git diff` 為空。兩則 pytest 警告亦為既有（i18n fallback 測試、`mss.mss` 棄用）。
+
+### 9.5 補正 Commit / Push
+
+- 修改前：`master` @ `2b063f6`，工作區乾淨，`origin/master` 同步。
+- 本次 diff：`gui/06_gui_main.py`、`tests/test_target_window_selector.py`、`tests/test_gui_save_safety.py`、本報告（追加本章，未覆蓋原調查與驗收結果）。
+- Commit：`fix: 補強初始化期間目標視窗選單停用並保留訊號阻擋狀態`
+- Push：`origin/master`；完成後工作區乾淨且與遠端同步。

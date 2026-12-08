@@ -98,6 +98,7 @@ def _edit_widgets():
         _step_list=_Widget(),
         _window_combo=_Widget(),
         _loop=None,
+        _is_starting=False,
         _get_current_rule=lambda: None,
         _show_rule_detail=lambda rule: None,
         # OCR Debug 面板的同步（_update_edit_enabled 會呼叫）
