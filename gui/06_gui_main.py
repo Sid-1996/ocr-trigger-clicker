@@ -1280,11 +1280,35 @@ class _StepListWidget(QWidget):
         if e.mimeData().hasFormat("step/index"):
             e.acceptProposedAction()
 
+    def _row_geometry(self, idx: int):
+        """步驟列的真實幾何（相對於本 widget）；展開表單後由 QVBoxLayout 自動更新。"""
+        if 0 <= idx < len(self._rows):
+            geom = self._rows[idx].geometry()
+            if geom.isValid() and geom.height() > 0:
+                return geom
+        return None
+
+    def _drop_index_at(self, y: float) -> int:
+        """以各列中線決定插入索引 0..len(rows)，不再用固定列高推算。"""
+        for i in range(len(self._rows)):
+            geom = self._row_geometry(i)
+            if geom is not None and y < geom.top() + geom.height() / 2:
+                return i
+        return len(self._rows)
+
+    def _indicator_y(self, idx: int) -> int:
+        """插入線落在外觀上的插入邊界（目標列上緣；尾端為最後一列下緣）。"""
+        geom = self._row_geometry(idx)
+        if geom is not None:
+            return geom.top()
+        geom = self._row_geometry(len(self._rows) - 1)
+        if geom is not None:
+            return geom.bottom() + 1
+        return 0
+
     def dragMoveEvent(self, e):
         e.acceptProposedAction()
-        y = e.position().y()
-        row_h = 34
-        idx = max(0, min(len(self._steps), int((y + row_h // 2) / row_h)))
+        idx = self._drop_index_at(e.position().y())
         if self._drag_indicator_idx != idx:
             self._drag_indicator_idx = idx
             self.update()
@@ -1313,8 +1337,7 @@ class _StepListWidget(QWidget):
         super().paintEvent(e)
         if self._drag_indicator_idx < 0:
             return
-        row_h = 34
-        y_pos = self._drag_indicator_idx * row_h
+        y_pos = self._indicator_y(self._drag_indicator_idx)
         painter = QPainter(self)
         pen = QPen(QColor("#4a90d9"))
         pen.setWidth(2)
