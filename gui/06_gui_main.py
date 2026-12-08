@@ -6266,18 +6266,23 @@ class MainWindow(QMainWindow):
 
         last_win = config.get("last_window", "")
         if last_win:
-            idx = self._window_combo.findText(last_win)
-            if idx >= 0:
-                self._applying_task_window = True
-                try:
-                    self._window_combo.setCurrentIndex(idx)
-                finally:
-                    self._applying_task_window = False
-            else:
-                self._window_combo.setPlaceholderText(
-                    T("status.last_window_not_found", title=last_win)
-                )
-                self._status_bar.showMessage(T("status.last_window_not_found", title=last_win))
+            combo = self._window_combo
+            idx = combo.findText(last_win)
+            combo.blockSignals(True)
+            try:
+                if idx >= 0:
+                    self._applying_task_window = True
+                    try:
+                        combo.setCurrentIndex(idx)
+                    finally:
+                        self._applying_task_window = False
+                else:
+                    # 上次視窗已不存在：保持未選取，placeholder 說明原因
+                    combo.setCurrentIndex(-1)
+                    combo.setPlaceholderText(T("status.last_window_not_found", title=last_win))
+                    self._status_bar.showMessage(T("status.last_window_not_found", title=last_win))
+            finally:
+                combo.blockSignals(False)
         last_task = config.get("last_task", "")
         if last_task:
             idx = self._task_combo.findText(last_task)
@@ -6791,14 +6796,29 @@ class MainWindow(QMainWindow):
                 )
 
     def _refresh_window_list(self):
-        self._window_combo.clear()
-        windows = list_windows()
-        if not windows:
-            self._window_combo.setPlaceholderText(T("status.window_not_found"))
-        else:
-            self._window_combo.setPlaceholderText(T("main.window") + " " + T("status.no_window"))
-            for w in windows:
-                self._window_combo.addItem(w)
+        combo = self._window_combo
+        previous = combo.currentText()
+        # clear()/addItem() 會自動改 currentIndex 並發 currentTextChanged；
+        # 那兩個訊號會寫 last_window 與任務綁定，刷新清單時必須完全靜默。
+        combo.blockSignals(True)
+        try:
+            combo.clear()
+            windows = list_windows()
+            if not windows:
+                combo.setPlaceholderText(T("status.window_not_found"))
+            else:
+                combo.setPlaceholderText(T("main.window") + " " + T("status.no_window"))
+                for w in windows:
+                    combo.addItem(w)
+            if previous and previous in windows:
+                combo.setCurrentIndex(combo.findText(previous))
+            else:
+                # 原視窗消失（或本來就沒選）：不自動選第一個
+                combo.setCurrentIndex(-1)
+                if previous:
+                    combo.setPlaceholderText(T("status.last_window_not_found", title=previous))
+        finally:
+            combo.blockSignals(False)
 
     # === Last window ===
     def _on_window_changed(self, title: str):
@@ -9679,6 +9699,7 @@ class MainWindow(QMainWindow):
         # 該窗口內先前的驗證 worker 仍會送出按鍵，與主循環重疊操作後台輸入。
         # 這裡只關 OCR Debug 的輸入測試閘門，不動編輯區的啟用狀態。
         self._set_debug_run_active(True)
+        self._window_combo.setEnabled(False)
         # Hybrid：主視窗留在前景時，MainLoop._is_tool_foreground() 會擋掉所有
         # 輸入動作（click/key/drag/scroll 皆回 stop，規則本回合結束、下一幀重試）。
         # 啟動前先最小化主視窗，讓第一次循環不必等使用者手動切換視窗。
@@ -9689,9 +9710,10 @@ class MainWindow(QMainWindow):
         try:
             self._init_worker.start()
         except Exception:
-            # 連執行緒都起不來 → 同樣要恢復 Debug 的閘門，
-            # 否則輸入測試按鈕會永久停用（例外照原樣往外拋，語意不變）。
+            # 連執行緒都起不來 → 同樣要恢復 Debug 閘門與目標視窗選單，
+            # 否則兩者會永久停用（例外照原樣往外拋，語意不變）。
             self._set_debug_run_active(False)
+            self._window_combo.setEnabled(True)
             self._restore_window_if_minimized_for_loop()
             raise
 
@@ -9759,9 +9781,10 @@ class MainWindow(QMainWindow):
             self._exec_log_widget.setVisible(True)
             self._exec_log_toggle.setText(T("exec_log.hide"))
         else:
-            # 啟動失敗 → 恢復 OCR Debug 的閘門（啟動前已先關上），
-            # 否則輸入測試按鈕會永久停用。
+            # 啟動失敗 → 恢復 OCR Debug 閘門與目標視窗選單（啟動前已先關上），
+            # 否則兩者會永久停用。
             self._set_debug_run_active(False)
+            self._window_combo.setEnabled(True)
             # 啟動前有最小化主視窗 → 先還原，否則錯誤對話框會跟著最小化，
             # 使用者會找不到工具也看不到錯誤。
             self._restore_window_if_minimized_for_loop()
@@ -10050,6 +10073,9 @@ class MainWindow(QMainWindow):
         self._del_rule_btn.setEnabled(editing)
         self._debug_btn.setEnabled(editing)
 
+        # 主循環已綁定目標視窗（截圖／輸入後端）；執行期間不得切換。
+        # 任務載入等呼叫點傳入的 enabled 已含 is_running 判斷，這裡再擋一層。
+        self._window_combo.setEnabled(enabled and not (self._loop and self._loop.is_running))
         self._task_combo.setEnabled(enabled)
         self._task_new_btn.setEnabled(enabled)
         self._task_del_btn.setEnabled(enabled)

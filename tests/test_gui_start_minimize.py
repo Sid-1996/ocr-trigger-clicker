@@ -84,11 +84,12 @@ def win(real_mainwindow, monkeypatch):
     monkeypatch.setattr(_gui, "is_admin", lambda: True)
     monkeypatch.setattr(_gui, "get_window_hwnd", lambda title: 0)
     monkeypatch.setattr(_gui, "capture_frame", lambda *a, **k: None)
-    monkeypatch.setattr(
-        window,
-        "_window_combo",
-        type("_Combo", (), {"currentText": lambda self: "測試視窗"})(),
-    )
+    combo = window._window_combo  # 真實 QComboBox：啟動流程會停用目標視窗選單
+    combo.blockSignals(True)
+    combo.clear()
+    combo.addItem("測試視窗")
+    combo.setCurrentIndex(0)
+    combo.blockSignals(False)
     monkeypatch.setattr(window, "_save_current_rule", lambda: None)
     monkeypatch.setattr(window, "_flush_save", lambda: True)
     window._rules = [

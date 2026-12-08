@@ -96,6 +96,8 @@ def _edit_widgets():
         _edit_background=_Widget(),
         _edit_quiet=_Widget(),
         _step_list=_Widget(),
+        _window_combo=_Widget(),
+        _loop=None,
         _get_current_rule=lambda: None,
         _show_rule_detail=lambda rule: None,
         # OCR Debug 面板的同步（_update_edit_enabled 會呼叫）
@@ -771,6 +773,7 @@ def test_update_edit_enabled_disables_editing_but_keeps_task_controls():
     assert fake._edit_name.enabled is False
     assert fake._step_list.enabled is False
     assert fake._task_combo.enabled is True
+    assert fake._window_combo.enabled is True
     assert fake._task_new_btn.enabled is True
     assert fake._task_del_btn.enabled is True
 
