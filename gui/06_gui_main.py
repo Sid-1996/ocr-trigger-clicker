@@ -1001,6 +1001,7 @@ class _StepListWidget(QWidget):
         self._window_title_cb: Optional[callable] = None  # () -> str
         self._task_path_cb: Optional[callable] = None  # () -> str
         self._rule_id: str = ""
+        self._expand_policy_provider: Optional[callable] = None  # () -> (enabled, depth)
         self._drag_indicator_idx: int = -1
         QShortcut(
             QKeySequence("Delete"),
@@ -1029,6 +1030,10 @@ class _StepListWidget(QWidget):
 
     def set_task_path_callback(self, cb):
         self._task_path_cb = cb
+
+    def set_expand_policy_provider(self, cb):
+        """提供 (自動展開是否啟用, 展開層級)；每次展開表單時即時讀取設定。"""
+        self._expand_policy_provider = cb
 
     def set_rule_id(self, rule_id: str):
         self._rule_id = rule_id
@@ -1151,7 +1156,49 @@ class _StepListWidget(QWidget):
         row.mousePressEvent = lambda e, i=idx: self._toggle_expand(i)
         return row
 
+    @staticmethod
+    def _set_expanded(widget, flag_attr: str, container_attr: str, *btn_attrs: str):
+        """只展開呈現：不改資料、不發 signal、不切換 checkbox。"""
+        if hasattr(widget, flag_attr):
+            setattr(widget, flag_attr, True)
+        container = getattr(widget, container_attr, None)
+        if container is None:
+            return
+        container.setVisible(True)
+        for attr in btn_attrs:
+            btn = getattr(widget, attr, None)
+            if btn is not None:
+                text = btn.text()
+                if "▶" in text:
+                    btn.setText(text.replace("▶", "▼"))
+                break
+
     def _expand_advanced(self, form):
+        provider = self._expand_policy_provider
+        enabled, depth = provider() if provider else (False, "1")
+        if enabled:
+            # 實際 UI 階層：1=表單進階區；2=失敗處理子分類；3=驗證設定；4=驗證進階。
+            level = 4 if depth == "all" else int(depth) if depth in ("1", "2", "3") else 0
+            if level >= 1:
+                self._set_expanded(
+                    form, "_adv_expanded", "_adv_container", "_adv_toggle_btn", "_toggle_btn"
+                )
+            if level >= 2:
+                self._set_expanded(form, "_on_fail_expanded", "_on_fail_container", "_toggle_btn")
+            verify = getattr(form, "_verify", None) if level >= 3 else None
+            if (
+                verify is not None
+                and getattr(verify, "_enable", None) is not None
+                and verify._enable.isChecked()
+            ):
+                # 未啟用驗證時不展開（也不代為勾選）：展開不得改寫 verify 資料。
+                self._set_expanded(verify, "_verify_expanded", "_container", "_verify_toggle_btn")
+                verify._update_verify_visible()
+                if level >= 4:
+                    self._set_expanded(
+                        verify, "_vf_adv_expanded", "_vf_adv_container", "_vf_adv_btn"
+                    )
+            return
         # UX-C1：Detect / MatchImage 的 on_fail 預設收合（使用者主動展開），
         # 不在打開表單時強制攤開；其他類型維持既有展開行為。
         step = getattr(form, "_step", None)
@@ -5590,6 +5637,30 @@ class SettingsDialog(QDialog):
         self._ask_group.setToolTip(T("settings.ask_group_selection.tooltip"))
         form.addRow("", self._ask_group)
 
+        self._auto_expand = QCheckBox(T("settings.auto_expand_advanced"))
+        self._auto_expand.setChecked(
+            bool(self._ctrl.get_setting(win, "auto_expand_advanced", False))
+        )
+        self._auto_expand.setToolTip(T("settings.auto_expand_advanced.tooltip"))
+        self._auto_expand.toggled.connect(self._on_auto_expand_toggled)
+        form.addRow("", self._auto_expand)
+
+        self._auto_expand_depth = QComboBox()
+        for label, data in (
+            (T("settings.auto_expand_depth.level1"), "1"),
+            (T("settings.auto_expand_depth.level2"), "2"),
+            (T("settings.auto_expand_depth.level3"), "3"),
+            (T("settings.auto_expand_depth.all"), "all"),
+        ):
+            self._auto_expand_depth.addItem(label, data)
+        _depth_idx = self._auto_expand_depth.findData(
+            str(self._ctrl.get_setting(win, "auto_expand_depth", "1"))
+        )
+        self._auto_expand_depth.setCurrentIndex(max(0, _depth_idx))
+        self._auto_expand_depth.setToolTip(T("settings.auto_expand_depth.tooltip"))
+        self._auto_expand_depth.setEnabled(self._auto_expand.isChecked())
+        form.addRow(T("settings.auto_expand_depth"), self._auto_expand_depth)
+
         # ── 自動化 / 辨識分頁 ──
         auto = QWidget()
         aform = QFormLayout(auto)
@@ -5709,6 +5780,9 @@ class SettingsDialog(QDialog):
         self._buttons.rejected.connect(self.reject)
         layout.addWidget(self._buttons)
 
+    def _on_auto_expand_toggled(self, checked: bool):
+        self._auto_expand_depth.setEnabled(checked)
+
     def _block_save(self):
         self._save_blocked = True
         buttons = getattr(self, "_buttons", None)
@@ -5751,6 +5825,8 @@ class SettingsDialog(QDialog):
                 "power_save_mode": self._power_save.isChecked(),
                 "skip_update_check": not self._auto_update.isChecked(),
                 "ask_group_selection": self._ask_group.isChecked(),
+                "auto_expand_advanced": self._auto_expand.isChecked(),
+                "auto_expand_depth": self._auto_expand_depth.currentData(),
                 "interaction_mode": new_mode,
                 "default_mouse_button": self._mouse_btn.currentData(),
                 "default_random_offset": self._random_offset.value(),
@@ -6443,6 +6519,12 @@ class MainWindow(QMainWindow):
                 str(_rule_mod.get_tasks_dir() / f"{self._current_task}.json")
                 if self._current_task
                 else ""
+            )
+        )
+        self._step_list.set_expand_policy_provider(
+            lambda: (
+                bool(self._rule_config_ctrl.get_setting(self, "auto_expand_advanced", False)),
+                str(self._rule_config_ctrl.get_setting(self, "auto_expand_depth", "1")),
             )
         )
         edit_layout.addWidget(self._step_list, 1)

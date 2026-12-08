@@ -199,6 +199,8 @@ def _settings_dialog(
         _power_save=_Value(False),
         _auto_update=_Value(False),
         _ask_group=_Value(False),
+        _auto_expand=_Value(False),
+        _auto_expand_depth=_Value("1"),
         _interaction_mode=_Value(new_mode),
         _mouse_btn=_Value("right"),
         _random_offset=_Value(4),
@@ -957,6 +959,8 @@ def test_settings_success_saves_all_and_accepts(monkeypatch):
     assert configured[0]["default_mouse_button"] == "right"
     # UX-C3：設定頁百分比 70% 寫回內部 float 0.7（存檔格式不變）
     assert configured[0]["default_fuzzy_threshold"] == 0.7
+    assert configured[0]["auto_expand_advanced"] is False
+    assert configured[0]["auto_expand_depth"] == "1"
 
 
 def test_settings_rollback_failure_keeps_new_config_and_blocks_retry(tmp_path, monkeypatch, caplog):
