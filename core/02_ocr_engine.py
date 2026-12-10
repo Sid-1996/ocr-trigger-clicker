@@ -173,8 +173,6 @@ def init_engine() -> None:
 
         _engine = RapidOCR(**kwargs)
 
-        _engine = RapidOCR(**kwargs)
-
         # 記錄實際版本供除錯：模組本身沒定義 __version__，改用套件中繼資料。
         try:
             from importlib.metadata import version as _pkg_version
