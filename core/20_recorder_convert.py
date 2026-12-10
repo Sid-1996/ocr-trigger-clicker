@@ -16,6 +16,23 @@
 
 比率座標一律為「視窗比例」（0~1，對全視窗尺寸），與引擎 _resolve_point/_resolve_roi
 的預設一致（前景／後台皆以全視窗為基準）。
+
+座標契約（經完整呼叫鏈核對，勿任意改寫）
+------------------------------------
+- 錄製器 `wx/wy` = 螢幕座標 - `GetWindowRect.left/top`，即全視窗像素座標。
+- 錄製幀走 `capture_frame("pynput", ...)`：mss/dxcam 會 `_pad_to_window` 補回
+  `GetWindowRect` 尺寸；GDI 備援亦補黑邊。故幀影像原點 = 全視窗左上角。
+- 執行時 `capture_frame()` 的前景路径同上；後台 PrintWindow 以
+  `GetWindowRect` 尺寸建立點陣圖，影像原點同样是全視窗左上角
+  （`core/15_print_window.py:capture_print_window_hwnd`）。
+- 因此 detect/match_image 的 ROI 與 click(custom) 的比例分母一律用事件的
+  `window_size`（全視窗），**不寫 `roi_coord:"client"`**——那會把已正確的
+  全視窗比例二次換算。client_size 只作為 match_image 的 `capture_size`
+  （與執行時 `current_size = client_size` 配套）。
+- 若 session meta 明確標示非 `"window"` 座標空間，無法保證上述假設，
+  一律退回計時規則，不猜測換算。
+- 每筆事件用自己的 `window_size` 當分母；不得沿用前一筆的尺寸（視窗在
+  錄製期間可能縮放）。舊 session 沒有 `window_size` 時才退回該幀影像尺寸。
 """
 
 import json
@@ -106,6 +123,50 @@ def _size_pair(value) -> tuple[int, int] | None:
     except (TypeError, ValueError):
         return None
     return (w, h) if w > 0 and h > 0 else None
+
+
+def _session_meta(data: dict) -> dict:
+    """信任邊界：meta 必須是 dict，舊 session 缺 meta 時回空 dict（視為 window 契約）。"""
+    meta = data.get("meta")
+    return meta if isinstance(meta, dict) else {}
+
+
+def _coord_space_supported(meta: dict) -> bool:
+    """只接受本轉換器能正確解讀的全視窗座標空間。
+
+    缺欄位（舊 session）視為 `"window"`，維持向下相容；明確標成其他值時
+    不猜測換算，改走計時規則。
+    """
+    return meta.get("coord_space", "window") == "window"
+
+
+def _event_basis(ev: dict, img_w: int, img_h: int) -> tuple[int, int]:
+    """本筆事件的比例分母（全視窗像素），绝不沿用前一筆事件。"""
+    return _size_pair(ev.get("window_size")) or (img_w, img_h)
+
+
+def _task_binding(metas: list[dict]) -> dict:
+    """從參與本次轉換的 session meta 推導新任務綁定。
+
+    只有所有 session 一致同意且值合法才寫入；任一衝突／缺值就不猜測，
+    保留既有預設行為。合併到既有任務時呼叫端不得使用這份資料覆蓋。
+    """
+    titles = {
+        m["window_title"].strip()
+        for m in metas
+        if isinstance(m.get("window_title"), str) and m["window_title"].strip()
+    }
+    modes = {
+        m["interaction_mode"]
+        for m in metas
+        if m.get("interaction_mode") in ("pynput", "frida", "hybrid")
+    }
+    binding: dict = {}
+    if len(titles) == 1:
+        binding["window_title"] = next(iter(titles))
+    if len(modes) == 1:
+        binding["interaction_mode"] = next(iter(modes))
+    return binding
 
 
 def _find_anchor(img_bgr, cx: int, cy: int, base_w: int | None = None, base_h: int | None = None):
@@ -319,21 +380,24 @@ def _build_timing_rule(
     return Rule(id=uuid.uuid4().hex[:12], name=f"{idx + 1:02d} 點擊", enabled=True, steps=steps)
 
 
-def _session_to_rules(session_dir: Path, defaults: dict | None = None) -> tuple[list[Rule], dict]:
+def _session_to_rules(
+    session_dir: Path, defaults: dict | None = None
+) -> tuple[list[Rule], dict, dict]:
     evt_path = session_dir / "events.json"
     if not evt_path.exists():
-        return [], {}
+        return [], {}, {}
     try:
         with open(evt_path, encoding="utf-8") as f:
             data = json.load(f)
     except (json.JSONDecodeError, OSError):
-        return [], {}
+        return [], {}, {}
+    meta = _session_meta(data)
+    coord_ok = _coord_space_supported(meta)
     events = data.get("events", []) or []
     frames_dir = session_dir / "frames"
     rules: list[Rule] = []
     stats = {"anchored": 0, "template": 0, "timing": 0, "skipped": 0}
     frame_cache: dict[str, object] = {}
-    known_w, known_h = 0, 0
     prev_t = None
 
     for i, ev in enumerate(events):
@@ -351,17 +415,15 @@ def _session_to_rules(session_dir: Path, defaults: dict | None = None) -> tuple[
                     img = cv2.imread(str(fp))
                     frame_cache[frame_name] = img
         img_h, img_w = img.shape[:2] if img is not None and img.size > 0 else (0, 0)
-        # 比例座標的分母是「錄製當下視窗尺寸」，不是截圖尺寸；視窗跨螢幕時
-        # mss 只會截到單一螢幕，影像會比視窗小。舊 session 沒有 window_size
-        # 時才退回影像尺寸（與舊行為相同）。
-        win_w, win_h = _size_pair(ev.get("window_size")) or (img_w, img_h)
+        # 比例分母用「本筆事件當下的全視窗尺寸」；不沿用前一筆（視窗可能縮放）。
+        # 舊 session 沒有 window_size 時才退回該幀影像尺寸（與舊行為相同）。
+        win_w, win_h = _event_basis(ev, img_w, img_h)
         client_size = _size_pair(ev.get("client_size"))
-        if win_w > 0 and win_h > 0:
-            known_w, known_h = win_w, win_h
 
-        # 舊 session 的幀被螢幕邊界裁切時無法還原影像原點，錨點/模板會錯位；
-        # 一律退回計時規則（比例座標本來就正確）。
-        frame_exact = img_w > 0 and img_h > 0 and img_w == win_w and img_h == win_h
+        # 幀必須與全視窗尺寸一致，且 session 明確是 window 座標空間，才能把
+        # 影像像素直接當作 wx/wy 的座標系做 OCR/模板錨點；否則退回計時規則。
+        # 注意：client_offset 只描述客戶區在視窗內的位移，不可拿來改寫分母。
+        frame_exact = coord_ok and img_w > 0 and img_h > 0 and img_w == win_w and img_h == win_h
 
         anchored = False
         if frame_exact:
@@ -385,7 +447,7 @@ def _session_to_rules(session_dir: Path, defaults: dict | None = None) -> tuple[
                 anchored = True
 
         if not anchored:
-            if known_w <= 0 or known_h <= 0:
+            if win_w <= 0 or win_h <= 0:
                 stats["skipped"] += 1
                 prev_t = ev.get("t", 0)
                 continue
@@ -395,12 +457,12 @@ def _session_to_rules(session_dir: Path, defaults: dict | None = None) -> tuple[
             else:
                 gap_ms = _DEFAULT_FIRST_GAP_MS
             rules.append(
-                _build_timing_rule(len(rules), gap_ms, wx, wy, button, known_w, known_h, defaults)
+                _build_timing_rule(len(rules), gap_ms, wx, wy, button, win_w, win_h, defaults)
             )
             stats["timing"] += 1
         prev_t = ev.get("t", 0)
 
-    return rules, stats
+    return rules, stats, meta
 
 
 def convert_sessions(session_dirs: list[Path], defaults: dict | None = None) -> dict:
@@ -410,17 +472,21 @@ def convert_sessions(session_dirs: list[Path], defaults: dict | None = None) -> 
     defaults 為設定窗預設值 dict（fuzzy_threshold / template_threshold / color_tolerance /
     random_offset / after_delay_ms / detect_after_delay_ms——後兩者來自「錄製操作」專屬設定，
     與全域延時預設分離），None 或缺 key 時用模組內建常數（延時＝穩定性優先 500ms）。
-    回傳 {"rules": [...], "groups": [...], "stats": {...}}。
+    回傳 {"rules": [...], "groups": [...], "stats": {...}, "task_binding": {...}}。
+    task_binding 只在所有參與轉換的 session 一致同意時帶 window_title /
+    interaction_mode；供 GUI 建立「新任務」時沿用既有任務欄位，合併路徑不得使用。
     """
     rules: list[Rule] = []
     groups: list[RuleGroup] = []
+    metas: list[dict] = []
     stats = {"sessions": 0, "rules": 0, "anchored": 0, "template": 0, "timing": 0, "skipped": 0}
     for d in session_dirs:
         if not d.is_dir():
             continue
-        sess_rules, sess_stats = _session_to_rules(d, defaults)
+        sess_rules, sess_stats, meta = _session_to_rules(d, defaults)
         if not sess_rules:
             continue
+        metas.append(meta)
         group = RuleGroup(
             id=uuid.uuid4().hex[:12],
             name=_format_ts(d.name),
@@ -437,7 +503,12 @@ def convert_sessions(session_dirs: list[Path], defaults: dict | None = None) -> 
         stats["template"] += sess_stats.get("template", 0)
         stats["timing"] += sess_stats.get("timing", 0)
         stats["skipped"] += sess_stats.get("skipped", 0)
-    return {"rules": rules, "groups": groups, "stats": stats}
+    return {
+        "rules": rules,
+        "groups": groups,
+        "stats": stats,
+        "task_binding": _task_binding(metas),
+    }
 
 
 def merge_rule_entries(
@@ -532,6 +603,14 @@ if __name__ == "__main__":
         assert res["stats"]["rules"] == 3, res["stats"]
         assert res["stats"]["timing"] == 3, res["stats"]
         assert res["stats"]["anchored"] == 0
+        assert res["task_binding"] == {"window_title": "test"}, res["task_binding"]
+        # 全視窗比例契約：不得出現 roi_coord（那會二次換算已正確的比例）
+        assert all(
+            "roi_coord" not in s.params
+            for r in res["rules"]
+            for s in r.steps
+            if s.type in ("click", "detect", "match_image")
+        )
         g = res["groups"][0]
         assert g.mode == "once"
         assert len(g.rule_ids) == 3
@@ -707,5 +786,67 @@ if __name__ == "__main__":
         assert len({g.id for g in mg}) == 2
         assert map_rule.get("keep-rule").steps[0].type == "wait"
         print("  [OK] merge_rule_entries：id 碰撞重刷 + rule_ids 同步")
+
+        # ── P0-A 座標契約：每筆事件用自己的 window_size，不沿用前一筆 ──
+        sd5 = Path(td) / "session-20260812-180000"
+        (sd5 / "frames").mkdir(parents=True)
+        (sd5 / "events.json").write_text(
+            json.dumps(
+                {
+                    "meta": {
+                        "window_title": "contract",
+                        "interaction_mode": "hybrid",
+                        "coord_space": "window",
+                        "client_offset": [8, 31],
+                        "client_size": [1600, 869],
+                    },
+                    "events": [
+                        {"t": 1.0, "button": "left", "wx": 800, "wy": 450},
+                        {
+                            "t": 2.0,
+                            "button": "left",
+                            "wx": 400,
+                            "wy": 225,
+                            "window_size": [800, 450],
+                        },
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        r5 = convert_sessions([sd5])
+        # 第一筆沒有 window_size 也沒有 frame → skip；第二筆用自己的 800x450
+        assert r5["stats"]["skipped"] == 1 and len(r5["rules"]) == 1, r5["stats"]
+        click1 = [s for s in r5["rules"][0].steps if s.type == "click"][0]
+        assert click1.params["x"] == 0.5 and click1.params["y"] == 0.5, click1.params
+        assert r5["task_binding"] == {"window_title": "contract", "interaction_mode": "hybrid"}
+        print("  [OK] P0-A 每筆事件使用自身尺寸 + task_binding 一致才寫入")
+
+        # ── P0-A 非 window 座標空間不猜測換算 ──
+        sd6 = Path(td) / "session-20260812-190000"
+        (sd6 / "frames").mkdir(parents=True)
+        cv2.imwrite(str(sd6 / "frames" / "00001.jpg"), frame)
+        (sd6 / "events.json").write_text(
+            json.dumps(
+                {
+                    "meta": {"coord_space": "client", "window_title": "client-space"},
+                    "events": [
+                        {
+                            "t": 1.0,
+                            "button": "left",
+                            "wx": 400,
+                            "wy": 300,
+                            "window_size": [800, 600],
+                            "frame": "00001.jpg",
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        r6 = convert_sessions([sd6])
+        assert r6["stats"]["timing"] == 1 and r6["stats"]["anchored"] == 0
+        assert r6["task_binding"] == {"window_title": "client-space"}
+        print("  [OK] P0-A 非 window 座標空間退回計時規則")
 
     print("\n=== All checks passed ===")

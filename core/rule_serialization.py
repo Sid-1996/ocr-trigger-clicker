@@ -198,11 +198,19 @@ def save_groups(groups: list[RuleGroup], path: str) -> bool:
         return False
 
 
-def save_task_with_groups(rules: list[Rule], groups: list[RuleGroup], path: str) -> bool:
+def save_task_with_groups(
+    rules: list[Rule],
+    groups: list[RuleGroup],
+    path: str,
+    metadata: dict | None = None,
+) -> bool:
     """單次原子寫入規則+群組，保留既有其他鍵（meta/window_title/_collapsed_groups）。
 
     供「錄製轉換加入既有任務」使用：兩段式 save_rules + save_groups 在失敗時
     可能留下半成品任務，此函式一次寫完避免破壞既有任務。
+
+    metadata 只填補**尚不存在**的鍵（例如新任務寫入錄製來源的 window_title /
+    interaction_mode）；既有任務的綁定一律優先，避免合併時被覆蓋。
     """
     logging.debug(
         "[save_task_with_groups] path=%s rules=%d groups=%d", path, len(rules), len(groups)
@@ -215,6 +223,9 @@ def save_task_with_groups(rules: list[Rule], groups: list[RuleGroup], path: str)
         }
         p = Path(path)
         for k, v in _read_existing_for_save(p).items():
+            if k not in data:
+                data[k] = v
+        for k, v in (metadata or {}).items():
             if k not in data:
                 data[k] = v
         with tempfile.NamedTemporaryFile(

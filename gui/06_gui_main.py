@@ -7374,6 +7374,10 @@ class MainWindow(QMainWindow):
         rules = result.get("rules", [])
         groups = result.get("groups", [])
         stats = result.get("stats", {})
+        # 只清理「本次實際帶進轉換」的 session；先快照再清空，避免後續對話框／
+        # 重新載入期間新增的錄製被誤刪。失敗路徑一律不清理。
+        pending = list(getattr(self, "_pending_session_dirs", []) or [])
+        self._pending_session_dirs = []
         if not rules:
             QMessageBox.warning(self, T("dialog.warning"), T("record.no_rules_converted"))
             return
@@ -7414,17 +7418,18 @@ class MainWindow(QMainWindow):
                 self._rules, self._groups = merged_rules, merged_groups
             target = merge_into
         else:
-            ok = save_task_with_groups(rules, groups, str(tasks_dir / f"{name}.json"))
+            # 新任務才套用錄製來源綁定；合併既有任務時上面刻意不傳 metadata，
+            # 避免把既有任務的視窗／互動模式改成 session 的 metadata。
+            ok = save_task_with_groups(
+                rules,
+                groups,
+                str(tasks_dir / f"{name}.json"),
+                metadata=result.get("task_binding") or {},
+            )
             target = name
         if not ok:
             self._status_bar.showMessage(T("record.save_failed"), 8000)
             return
-        for d in getattr(self, "_pending_session_dirs", []):
-            try:
-                shutil.rmtree(d)
-            except OSError:
-                logging.exception("清除錄製 session 失敗: %s", d)
-        self._pending_session_dirs = []
         self._refresh_task_list()
         idx = self._task_combo.findText(target)
         if idx >= 0:
@@ -7441,6 +7446,33 @@ class MainWindow(QMainWindow):
             ),
             10000,
         )
+        self._cleanup_converted_sessions(pending)
+
+    def _cleanup_converted_sessions(self, session_dirs) -> None:
+        """成功儲存後才問是否刪除原始錄製；預設保留，只刪本次快照內的合法 session。"""
+        if not session_dirs:
+            return
+        reply = QMessageBox.question(
+            self,
+            T("record.cleanup_title"),
+            T("record.cleanup_msg", n=len(session_dirs)),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            self._status_bar.showMessage(T("record.sessions_kept"), 8000)
+            return
+        deleted, failed = _recorder_mod.cleanup_sessions(session_dirs, self._recordings_dir())
+        if failed:
+            for path, reason in failed:
+                logging.warning("錄製 session 清理失敗 (%s): %s", reason, path)
+            QMessageBox.warning(
+                self,
+                T("dialog.warning"),
+                T("record.cleanup_failed", n=len(failed)),
+            )
+        if deleted:
+            self._status_bar.showMessage(T("record.cleanup_done", n=len(deleted)), 8000)
 
     def _on_convert_failed(self, msg: str):
         QMessageBox.warning(self, T("dialog.warning"), T("record.convert_failed", error=msg))

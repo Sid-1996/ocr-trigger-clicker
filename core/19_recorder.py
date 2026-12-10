@@ -14,6 +14,7 @@
 import ctypes
 import json
 import logging
+import shutil
 import threading
 import time
 from ctypes import wintypes
@@ -219,6 +220,37 @@ def _window_root(hwnd: int) -> int:
     if not hwnd:
         return 0
     return int(_user32.GetAncestor(wintypes.HWND(hwnd), GA_ROOT) or hwnd)
+
+
+def is_session_dir(path, root) -> bool:
+    """是否為 recordings root 底下的 session 目錄（清理的唯一允許範圍）。"""
+    try:
+        p = Path(path).resolve()
+        r = Path(root).resolve()
+        return p.is_dir() and p.parent == r and p.name.startswith("session-")
+    except OSError:
+        return False
+
+
+def cleanup_sessions(session_dirs, root) -> tuple[list[str], list[tuple[str, str]]]:
+    """只刪除符合 is_session_dir 的目錄；回傳 (已刪除, 失敗清單)。
+
+    失敗不吞掉：寫入 log 並放進失敗清單讓呼叫端回報使用者。
+    """
+    deleted: list[str] = []
+    failed: list[tuple[str, str]] = []
+    for d in session_dirs:
+        if not is_session_dir(d, root):
+            failed.append((str(d), "不符合清理條件"))
+            _log.warning("錄製 session 不符合清理條件，略過: %s", d)
+            continue
+        try:
+            shutil.rmtree(d)
+            deleted.append(str(d))
+        except OSError:
+            _log.exception("清除錄製 session 失敗: %s", d)
+            failed.append((str(d), "刪除失敗"))
+    return deleted, failed
 
 
 class Recorder:
@@ -515,7 +547,22 @@ class Recorder:
 
 
 if __name__ == "__main__":
+    import tempfile
+
     print("=== Recorder Self-Check ===\n")
+
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        good = root / "session-20261210-120000"
+        (good / "frames").mkdir(parents=True)
+        other = root / "keep-me"
+        other.mkdir()
+        assert is_session_dir(good, root)
+        assert not is_session_dir(other, root)
+        deleted, failed = cleanup_sessions([good, other, root / "session-not-exist"], root)
+        assert deleted == [str(good)] and len(failed) == 2, (deleted, failed)
+        assert not good.exists() and other.exists()
+    print("  [OK] session 清理只作用在合法 session 範圍")
 
     b = _virtual_abs(100, 100, {"x": 0, "y": 0, "w": 1920, "h": 1080})
     assert b == (3415, 6073), b
@@ -540,4 +587,4 @@ if __name__ == "__main__":
     assert flags is not None and len(flags) == 2
     print("  [OK] _REPLAY_FLAGS")
 
-    print("\n=== All 6 checks passed ===")
+    print("\n=== All 7 checks passed ===")
