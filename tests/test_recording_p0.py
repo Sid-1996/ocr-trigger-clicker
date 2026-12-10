@@ -235,6 +235,51 @@ def test_conflicting_and_old_sessions_do_not_write_binding(tmp_path):
     assert _conv.convert_sessions([old])["task_binding"] == {}
 
 
+def _binding_session(tmp_path, name, meta):
+    return _session(
+        tmp_path,
+        name,
+        [{"t": 1.0, "button": "left", "wx": 100, "wy": 100, "window_size": [800, 600]}],
+        meta,
+    )
+
+
+def test_binding_title_missing_in_one_session_is_not_written(tmp_path):
+    """一邊有 window_title、另一邊缺：不得只採納有值的那邊。"""
+    a = _binding_session(tmp_path, "session-20261210-114000", {"window_title": "A"})
+    b = _binding_session(tmp_path, "session-20261210-114001", {"interaction_mode": "frida"})
+    assert _conv.convert_sessions([a, b])["task_binding"] == {}
+
+
+def test_binding_mode_missing_in_one_session_is_not_written(tmp_path):
+    """一邊有 interaction_mode、另一邊缺：欄位獨立判斷，不寫 mode。"""
+    a = _binding_session(tmp_path, "session-20261210-115000", {"window_title": "Game"})
+    b = _binding_session(
+        tmp_path, "session-20261210-115001", {"window_title": "Game", "interaction_mode": "frida"}
+    )
+    assert _conv.convert_sessions([a, b])["task_binding"] == {"window_title": "Game"}
+
+
+def test_binding_invalid_mode_is_not_written(tmp_path):
+    """合法模式 + 無效模式視為不完整，不可只寫合法值。"""
+    a = _binding_session(tmp_path, "session-20261210-116000", {"interaction_mode": "pynput"})
+    b = _binding_session(tmp_path, "session-20261210-116001", {"interaction_mode": "postmessage"})
+    assert _conv.convert_sessions([a, b])["task_binding"] == {}
+
+
+def test_binding_blank_title_is_not_written_but_mode_is(tmp_path):
+    """空白／缺值標題不寫；兩個 session 模式一致仍可獨立寫入 mode。"""
+    a = _binding_session(
+        tmp_path,
+        "session-20261210-117000",
+        {"window_title": "   ", "interaction_mode": "hybrid"},
+    )
+    b = _binding_session(
+        tmp_path, "session-20261210-117001", {"window_title": "Game", "interaction_mode": "hybrid"}
+    )
+    assert _conv.convert_sessions([a, b])["task_binding"] == {"interaction_mode": "hybrid"}
+
+
 def test_metadata_never_overwrites_existing_task_binding(tmp_path):
     path = tmp_path / "existing.json"
     path.write_text(

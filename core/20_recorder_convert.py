@@ -78,6 +78,9 @@ _DEFAULT_FIRST_GAP_MS = 1000
 # 呼叫端（GUI）未提供對應 key 時兜底；使用者明確設 0 仍尊重（不等待）。
 _RECORD_AFTER_DELAY_MS = 500
 _RECORD_DETECT_AFTER_DELAY_MS = 500
+# 與 core/run_config.py 的 _VALID_INTERACTION_MODES 一致；此处只做信任邊界驗證。
+_VALID_INTERACTION_MODES = frozenset({"pynput", "frida", "hybrid"})
+_MISSING_BINDING = object()
 
 
 def _clamp(v: float, lo: float, hi: float) -> float:
@@ -145,27 +148,40 @@ def _event_basis(ev: dict, img_w: int, img_h: int) -> tuple[int, int]:
     return _size_pair(ev.get("window_size")) or (img_w, img_h)
 
 
+def _unanimous_binding(values: list) -> object:
+    """所有值皆存在且完全相同才回傳該值；缺值／衝突回 _MISSING_BINDING。"""
+    if not values or values[0] is _MISSING_BINDING:
+        return _MISSING_BINDING
+    first = values[0]
+    return first if all(v == first for v in values[1:]) else _MISSING_BINDING
+
+
 def _task_binding(metas: list[dict]) -> dict:
     """從參與本次轉換的 session meta 推導新任務綁定。
 
-    只有所有 session 一致同意且值合法才寫入；任一衝突／缺值就不猜測，
-    保留既有預設行為。合併到既有任務時呼叫端不得使用這份資料覆蓋。
+    window_title 與 interaction_mode **各自獨立**判斷：必須所有 session 都
+    提供合法值且完全一致才寫入。任一 session 缺值／空白／無效／衝突，
+    該欄位就不寫入（不猜測，保留既有預設行為）。
+    合併到既有任務時呼叫端不得使用這份資料覆蓋。
     """
-    titles = {
-        m["window_title"].strip()
-        for m in metas
-        if isinstance(m.get("window_title"), str) and m["window_title"].strip()
-    }
-    modes = {
-        m["interaction_mode"]
-        for m in metas
-        if m.get("interaction_mode") in ("pynput", "frida", "hybrid")
-    }
+    titles = []
+    for m in metas:
+        title = m.get("window_title")
+        titles.append(
+            title.strip() if isinstance(title, str) and title.strip() else _MISSING_BINDING
+        )
+    modes = []
+    for m in metas:
+        mode = m.get("interaction_mode")
+        modes.append(mode if mode in _VALID_INTERACTION_MODES else _MISSING_BINDING)
+
     binding: dict = {}
-    if len(titles) == 1:
-        binding["window_title"] = next(iter(titles))
-    if len(modes) == 1:
-        binding["interaction_mode"] = next(iter(modes))
+    title = _unanimous_binding(titles)
+    if title is not _MISSING_BINDING:
+        binding["window_title"] = title
+    mode = _unanimous_binding(modes)
+    if mode is not _MISSING_BINDING:
+        binding["interaction_mode"] = mode
     return binding
 
 
