@@ -5932,7 +5932,7 @@ class SettingsDialog(QDialog):
             # 節電模式變更：即時重置 OCR 引擎，下一個任務依新設定進入引擎（延遲載入）
             from _loader import load_sibling
 
-            _ocr_mod = load_sibling("_ocr_engine", "core/02_ocr_engine.py")
+            _ocr_mod = load_sibling("ocr_engine", "core/02_ocr_engine.py")
             _ocr_mod.reset_engine()
         if old_lang != new_lang:
             answer = QMessageBox.question(

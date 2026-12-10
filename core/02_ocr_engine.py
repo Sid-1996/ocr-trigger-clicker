@@ -15,6 +15,7 @@ from rapidocr_onnxruntime import RapidOCR
 _engine = None
 _engine_lock = threading.RLock()
 _ocr_executor = ThreadPoolExecutor(max_workers=1)
+_ORIGINAL_SESSION_OPTIONS: type | None = None
 _DEFAULT_DET_LIMIT_SIDE_LEN = 480
 _DEFAULT_MAX_SIDE_LEN = 480
 
@@ -96,13 +97,17 @@ def _apply_power_save_thread_limit(limit: int = 2) -> None:
 
     取代法：子類化 onnxruntime SessionOptions，建構時即設上限；
     OrtInferSession._init_sess_opts 對 config 值 -1（預設）不覆寫，故保留此設定。
+    原始 class 保存於模組層級，供停用省電模式時精確還原。
     """
+    global _ORIGINAL_SESSION_OPTIONS
     from rapidocr_onnxruntime.utils import infer_engine
 
-    if getattr(infer_engine.SessionOptions, "_power_save_patched", False):
+    current = infer_engine.SessionOptions
+    if getattr(current, "_power_save_patched", False):
         return
-
-    _orig = infer_engine.SessionOptions
+    if _ORIGINAL_SESSION_OPTIONS is None:
+        _ORIGINAL_SESSION_OPTIONS = current
+    _orig = _ORIGINAL_SESSION_OPTIONS
 
     class _LimitedSessionOptions(_orig):
         _power_save_patched = True
@@ -113,6 +118,21 @@ def _apply_power_save_thread_limit(limit: int = 2) -> None:
 
     _LimitedSessionOptions.__name__ = "SessionOptions"
     infer_engine.SessionOptions = _LimitedSessionOptions
+
+
+def restore_power_save_thread_limit() -> None:
+    """把 ONNX Runtime 的 SessionOptions 還原成省電模式啟用前的 class。"""
+    global _ORIGINAL_SESSION_OPTIONS
+    from rapidocr_onnxruntime.utils import infer_engine
+
+    original = _ORIGINAL_SESSION_OPTIONS
+    if original is None:
+        return
+    current = infer_engine.SessionOptions
+    if current is original:
+        return
+    if getattr(current, "_power_save_patched", False):
+        infer_engine.SessionOptions = original
 
 
 def reset_engine() -> None:
@@ -165,11 +185,18 @@ def init_engine() -> None:
         try:
             from core.run_config import get_config_power_save
 
-            if get_config_power_save():
-                _apply_power_save_thread_limit(2)
-                logging.info("省電模式已啟用：OCR 執行緒限制為 2")
+            power_save = get_config_power_save()
         except Exception:
             logging.warning("讀取省電模式設定失敗，依預設（不限制）啟動", exc_info=True)
+            power_save = False
+        try:
+            if power_save:
+                _apply_power_save_thread_limit(2)
+                logging.info("省電模式已啟用：OCR 執行緒限制為 2")
+            else:
+                restore_power_save_thread_limit()
+        except Exception:
+            logging.warning("省電模式執行緒設定失敗，依目前 ONNX 預設啟動", exc_info=True)
 
         _engine = RapidOCR(**kwargs)
 
