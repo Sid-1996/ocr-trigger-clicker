@@ -1,0 +1,405 @@
+{
+  "meta": {
+    "generated_at": "2026-12-10T13:06:38+08:00",
+    "branch": "master",
+    "head": "6fdc3d321f166b41860ba1566da3994aa2db6cff",
+    "python": "3.13.14",
+    "platform": "Windows-11-10.0.22631-SP0",
+    "cpu_name": "Intel(R) Core(TM) i5-7600K CPU @ 3.80GHz",
+    "logical_cpus": 4,
+    "deps": {
+      "rapidocr-onnxruntime": "1.4.4",
+      "onnxruntime": "1.29.0",
+      "opencv-python": "5.0.0.93",
+      "numpy": "2.5.2"
+    },
+    "power_save": false
+  },
+  "sections": {
+    "init": {
+      "init_engine_total_ms": 687.295,
+      "rapidocr_constructions": 1,
+      "construction_ms_each": [
+        519.065
+      ],
+      "duplicate_waste_ms": 0.0,
+      "guarded_call_ms": 0.0031,
+      "reset_lazy_constructions": 1,
+      "reset_lazy_ms": 622.614,
+      "note": "lazy 走 _run_engine 的 _engine_lock；5 次失敗重啟亦呼叫 init_engine（靜態確認）。"
+    },
+    "cache": {
+      "cold_miss": {
+        "ms": {
+          "n": 8,
+          "min": 3.392,
+          "avg": 5.407,
+          "p50": 5.18,
+          "p95": 8.256,
+          "max": 9.54,
+          "stdev": 1.786
+        },
+        "ocr_calls": 1,
+        "cache_hits": 0
+      },
+      "same_frame_repeat": {
+        "ms": {
+          "n": 8,
+          "min": 0.005,
+          "avg": 0.007,
+          "p50": 0.006,
+          "p95": 0.011,
+          "max": 0.011,
+          "stdev": 0.002
+        },
+        "ocr_calls": 0,
+        "cache_hits": 1
+      },
+      "cross_frame_identical": {
+        "ms": {
+          "n": 8,
+          "min": 0.066,
+          "avg": 0.103,
+          "p50": 0.071,
+          "p95": 0.242,
+          "max": 0.33,
+          "stdev": 0.086
+        },
+        "ocr_calls": 0,
+        "cache_hits": 1
+      },
+      "cross_frame_changed": {
+        "ms": {
+          "n": 8,
+          "min": 3.214,
+          "avg": 4.271,
+          "p50": 4.149,
+          "p95": 5.701,
+          "max": 5.981,
+          "stdev": 0.923
+        },
+        "ocr_calls": 1,
+        "cache_hits": 0
+      }
+    },
+    "workflow": {
+      "frames": 40,
+      "seed": 1,
+      "frame_ms": [
+        405.0,
+        255.8,
+        299.4,
+        270.4,
+        241.4,
+        99.5,
+        95.5,
+        94.8,
+        371.7,
+        230.5,
+        229.8,
+        273.2,
+        291.6,
+        98.5,
+        250.0,
+        222.5,
+        339.1,
+        335.2,
+        225.3,
+        357.7,
+        258.1,
+        99.6,
+        91.7,
+        94.1,
+        234.3,
+        433.6,
+        226.7,
+        314.9,
+        322.3,
+        258.3,
+        98.8,
+        358.7,
+        408.7,
+        376.0,
+        109.1,
+        313.5,
+        489.9,
+        536.6,
+        249.8,
+        170.6
+      ],
+      "frame_ms_stats": {
+        "n": 40,
+        "min": 91.726,
+        "avg": 260.807,
+        "p50": 256.965,
+        "p95": 436.46,
+        "max": 536.628,
+        "stdev": 114.418
+      },
+      "first_frame_ms": 405.0,
+      "second_frame_ms": 255.8,
+      "steady_frames_3plus_ms": {
+        "n": 38,
+        "min": 91.726,
+        "avg": 257.143,
+        "p50": 254.055,
+        "p95": 442.09,
+        "max": 536.628,
+        "stdev": 114.975
+      },
+      "ocr_calls": [
+        6,
+        4,
+        6,
+        6,
+        6,
+        0,
+        0,
+        0,
+        6,
+        4,
+        6,
+        6,
+        6,
+        0,
+        6,
+        6,
+        6,
+        6,
+        4,
+        6,
+        6,
+        0,
+        0,
+        0,
+        6,
+        6,
+        6,
+        6,
+        4,
+        6,
+        0,
+        6,
+        6,
+        6,
+        0,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "ocr_calls_per_frame": 4.45,
+      "ocr_ms_per_frame": 150.3,
+      "cache_hits_per_frame": 18.6,
+      "actions": {
+        "activate": 26,
+        "key": 26
+      },
+      "roi_distribution": {
+        "capture_size": [
+          1920,
+          1080
+        ],
+        "ratio_coords": true,
+        "steps": 21,
+        "min_wh": [
+          73,
+          30
+        ],
+        "max_wh": [
+          395,
+          77
+        ],
+        "median_area_px": 12460,
+        "all_bounded": true,
+        "size_hist": {
+          "98x63": 3,
+          "256x70": 2,
+          "115x37": 1,
+          "156x70": 1,
+          "73x30": 1,
+          "360x70": 1,
+          "206x73": 1,
+          "208x74": 1,
+          "100x63": 1,
+          "141x77": 1
+        }
+      }
+    },
+    "wf_stage": {
+      "frames": 5,
+      "det_total_ms_per_frame": 51.6,
+      "rec_total_ms_per_frame": 174.6,
+      "det_calls": 28,
+      "rec_calls": 12,
+      "frame_ms_avg": 338.107,
+      "ocr_ms_per_frame": 233.7,
+      "note": "wrapper 為本行程 monkeypatch；det/rec 呼叫次數含 ONNX 每列 rec。"
+    },
+    "pipeline": {
+      "100x50": {
+        "pixels": 5000,
+        "recognize": {
+          "n": 20,
+          "min": 2.172,
+          "avg": 3.846,
+          "p50": 3.244,
+          "p95": 6.663,
+          "max": 10.373,
+          "stdev": 1.943
+        },
+        "boxes_avg": 0.0,
+        "stage_total_ms": {
+          "load_img": 1.04,
+          "preprocess": 0.04,
+          "maybe_add_letterbox": 0.07,
+          "auto_text_det": 71.38
+        },
+        "stage_avg_ms_per_call": {
+          "load_img": 0.052,
+          "preprocess": 0.002,
+          "maybe_add_letterbox": 0.004,
+          "auto_text_det": 3.569
+        }
+      },
+      "200x100": {
+        "pixels": 20000,
+        "recognize": {
+          "n": 20,
+          "min": 4.288,
+          "avg": 6.537,
+          "p50": 5.796,
+          "p95": 9.324,
+          "max": 19.272,
+          "stdev": 3.149
+        },
+        "boxes_avg": 0.0,
+        "stage_total_ms": {
+          "load_img": 0.14,
+          "preprocess": 0.04,
+          "maybe_add_letterbox": 0.05,
+          "auto_text_det": 128.36
+        },
+        "stage_avg_ms_per_call": {
+          "load_img": 0.007,
+          "preprocess": 0.002,
+          "maybe_add_letterbox": 0.003,
+          "auto_text_det": 6.418
+        }
+      },
+      "400x200": {
+        "pixels": 80000,
+        "recognize": {
+          "n": 14,
+          "min": 17.555,
+          "avg": 21.649,
+          "p50": 20.388,
+          "p95": 27.608,
+          "max": 28.249,
+          "stdev": 3.29
+        },
+        "boxes_avg": 0.0,
+        "stage_total_ms": {
+          "load_img": 0.1,
+          "preprocess": 0.03,
+          "maybe_add_letterbox": 0.03,
+          "auto_text_det": 299.86
+        },
+        "stage_avg_ms_per_call": {
+          "load_img": 0.007,
+          "preprocess": 0.002,
+          "maybe_add_letterbox": 0.002,
+          "auto_text_det": 21.419
+        }
+      },
+      "600x400": {
+        "pixels": 240000,
+        "recognize": {
+          "n": 12,
+          "min": 67.823,
+          "avg": 73.969,
+          "p50": 74.327,
+          "p95": 79.56,
+          "max": 81.362,
+          "stdev": 3.795
+        },
+        "boxes_avg": 0.0,
+        "stage_total_ms": {
+          "load_img": 0.09,
+          "preprocess": 0.03,
+          "maybe_add_letterbox": 0.03,
+          "auto_text_det": 886.25
+        },
+        "stage_avg_ms_per_call": {
+          "load_img": 0.007,
+          "preprocess": 0.003,
+          "maybe_add_letterbox": 0.003,
+          "auto_text_det": 73.854
+        }
+      },
+      "1280x720": {
+        "pixels": 921600,
+        "recognize": {
+          "n": 6,
+          "min": 540.097,
+          "avg": 611.381,
+          "p50": 587.727,
+          "p95": 697.85,
+          "max": 702.032,
+          "stdev": 60.886
+        },
+        "boxes_avg": 5.0,
+        "stage_total_ms": {
+          "load_img": 0.04,
+          "preprocess": 0.01,
+          "maybe_add_letterbox": 0.01,
+          "auto_text_det": 2406.17,
+          "get_crop_img_list": 4.2,
+          "text_rec": 1256.43,
+          "get_final_res": 0.08
+        },
+        "stage_avg_ms_per_call": {
+          "load_img": 0.007,
+          "preprocess": 0.002,
+          "maybe_add_letterbox": 0.002,
+          "auto_text_det": 401.028,
+          "get_crop_img_list": 0.7,
+          "text_rec": 209.405,
+          "get_final_res": 0.013
+        }
+      },
+      "1920x1080": {
+        "pixels": 2073600,
+        "recognize": {
+          "n": 5,
+          "min": 1087.375,
+          "avg": 1134.797,
+          "p50": 1141.76,
+          "p95": 1159.151,
+          "max": 1162.895,
+          "stdev": 25.234
+        },
+        "boxes_avg": 12.0,
+        "stage_total_ms": {
+          "load_img": 0.04,
+          "preprocess": 0.01,
+          "maybe_add_letterbox": 0.01,
+          "auto_text_det": 4363.46,
+          "get_crop_img_list": 10.11,
+          "text_rec": 1296.66,
+          "get_final_res": 0.1
+        },
+        "stage_avg_ms_per_call": {
+          "load_img": 0.008,
+          "preprocess": 0.002,
+          "maybe_add_letterbox": 0.002,
+          "auto_text_det": 872.692,
+          "get_crop_img_list": 2.022,
+          "text_rec": 259.332,
+          "get_final_res": 0.02
+        }
+      }
+    }
+  }
+}

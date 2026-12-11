@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "generated_at": "2026-12-10T13:03:14+08:00",
+    "branch": "master",
+    "head": "6fdc3d321f166b41860ba1566da3994aa2db6cff",
+    "python": "3.13.14",
+    "platform": "Windows-11-10.0.22631-SP0",
+    "cpu_name": "Intel(R) Core(TM) i5-7600K CPU @ 3.80GHz",
+    "logical_cpus": 4,
+    "deps": {
+      "rapidocr-onnxruntime": "1.4.4",
+      "onnxruntime": "1.29.0",
+      "opencv-python": "5.0.0.93",
+      "numpy": "2.5.2"
+    },
+    "power_save": false
+  },
+  "sections": {
+    "init": {
+      "init_engine_total_ms": 1047.392,
+      "rapidocr_constructions": 2,
+      "construction_ms_each": [
+        507.476,
+        419.3
+      ],
+      "duplicate_waste_ms": 419.3,
+      "guarded_call_ms": 0.0033,
+      "reset_lazy_constructions": 2,
+      "reset_lazy_ms": 995.442,
+      "note": "lazy 走 _run_engine 的 _engine_lock；5 次失敗重啟亦呼叫 init_engine（靜態確認）。"
+    }
+  }
+}
