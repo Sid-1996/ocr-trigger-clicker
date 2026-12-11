@@ -1,0 +1,706 @@
+{
+  "sequence": [
+    "test2.png",
+    "test.png",
+    "test3.png",
+    "test.png",
+    "starsavior_training_live.png",
+    "starsavior_training_live.png",
+    "starsavior_training_live.png",
+    "starsavior_training_live.png",
+    "test2.png",
+    "test.png",
+    "starsavior_training_live.png",
+    "test.png",
+    "starsavior_training_live.png",
+    "starsavior_training_live.png",
+    "test.png",
+    "starsavior_training_live.png",
+    "test3.png",
+    "test2.png",
+    "test.png",
+    "test3.png",
+    "test.png",
+    "test.png",
+    "test.png",
+    "test.png",
+    "starsavior_training_live.png",
+    "test2.png",
+    "starsavior_training_live.png",
+    "test.png",
+    "test2.png",
+    "starsavior_training_live.png",
+    "starsavior_training_live.png",
+    "test2.png",
+    "test3.png",
+    "test2.png",
+    "test2.png",
+    "starsavior_training_live.png",
+    "test3.png",
+    "test.png",
+    "starsavior_training_live.png",
+    "test.png"
+  ],
+  "frames": 40,
+  "frame_ms": {
+    "avg": 410.5,
+    "steady_avg": 352.2,
+    "p50": 345.3,
+    "p95": 670.6,
+    "max": 2685.5
+  },
+  "frames_ms": [
+    2685.5,
+    346.4,
+    330.7,
+    327.0,
+    388.3,
+    121.4,
+    100.5,
+    108.3,
+    698.9,
+    388.8,
+    337.3,
+    314.6,
+    452.2,
+    123.9,
+    538.8,
+    406.3,
+    390.9,
+    669.1,
+    338.4,
+    317.1,
+    304.9,
+    121.6,
+    123.5,
+    108.2,
+    365.1,
+    628.4,
+    344.1,
+    274.0,
+    488.5,
+    410.6,
+    237.8,
+    554.6,
+    473.3,
+    581.8,
+    142.8,
+    349.7,
+    489.6,
+    373.3,
+    326.1,
+    339.0
+  ],
+  "ocr": {
+    "calls": 178,
+    "calls_per_frame": 4.45,
+    "ms": 10272.8,
+    "ms_per_frame": 256.8
+  },
+  "actions": {
+    "activate": 37,
+    "key": 37
+  },
+  "skipped_wait_ms": 3250.0,
+  "group_cycles": 0,
+  "rules": {
+    "Auto Tab": {
+      "id": "cf4981773a25",
+      "frames": 40,
+      "triggered": 15,
+      "jumped": 0,
+      "ms_per_frame": 1.54,
+      "last_step": 1
+    },
+    "自動返回 - 失敗率超過50%時": {
+      "id": "75db8fc34f48",
+      "frames": 40,
+      "triggered": 7,
+      "jumped": 0,
+      "ms_per_frame": 0.64,
+      "last_step": 0
+    },
+    "萬物的價值": {
+      "id": "rule_06448311",
+      "frames": 40,
+      "triggered": 5,
+      "jumped": 0,
+      "ms_per_frame": 1.04,
+      "last_step": 1
+    },
+    "向持劍石像祈禱。": {
+      "id": "rule_e0c3445b",
+      "frames": 40,
+      "triggered": 5,
+      "jumped": 0,
+      "ms_per_frame": 0.5,
+      "last_step": 0
+    },
+    "莉賽特的目常": {
+      "id": "rule_5906ac59",
+      "frames": 40,
+      "triggered": 3,
+      "jumped": 0,
+      "ms_per_frame": 0.93,
+      "last_step": 0
+    },
+    "入場選擇 - 快轉所有事件": {
+      "id": "rule_ef5eef2a",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.77,
+      "last_step": 0
+    },
+    "文書工作總是晴轉陰": {
+      "id": "rule_22f35e28",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 2.0,
+      "last_step": 0
+    },
+    "自動選擇 - 受理討伐委託": {
+      "id": "rule_b61cb6a4",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.29,
+      "last_step": 0
+    },
+    "代為購買": {
+      "id": "rule_0d58c546",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.24,
+      "last_step": 0
+    },
+    "自動選擇 - 阿卡農": {
+      "id": "rule_3440bf07",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.47,
+      "last_step": 0
+    },
+    "迷宮探勘": {
+      "id": "rule_bc9ac656",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.16,
+      "last_step": 0
+    },
+    "繼續訓練": {
+      "id": "rule_732f4ffe",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.55,
+      "last_step": 0
+    },
+    "襲擊": {
+      "id": "rule_24bb4634",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.93,
+      "last_step": 0
+    },
+    "突髮遭遇史萊姆": {
+      "id": "rule_aabbabec",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.46,
+      "last_step": 0
+    },
+    "溫泉慶典準備 - 邏輯判定": {
+      "id": "rule_c3dd5e71",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.97,
+      "last_step": 0
+    },
+    "風月堂的切磋修行 [983a]": {
+      "id": "rule_3665983a",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.97,
+      "last_step": 0
+    },
+    "救援團補給 [e4b1]": {
+      "id": "rule_c9a5e4b1",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.1,
+      "last_step": 0
+    },
+    "未知的商人 [306e]": {
+      "id": "rule_1b96306e",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 2.02,
+      "last_step": 0
+    },
+    "列車月台 - 弗洛拉": {
+      "id": "rule_9e495d04",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 2.72,
+      "last_step": 0
+    },
+    "Auto Skip": {
+      "id": "rule_9b955fd4",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.63,
+      "last_step": 0
+    },
+    "點擊以繼續": {
+      "id": "rule_8fed43f5",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.44,
+      "last_step": 0
+    },
+    "請講關於初戀的故事": {
+      "id": "rule_1f0ba11f",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 3.15,
+      "last_step": 0
+    },
+    "自動選擇 - 跳過戰鬥": {
+      "id": "rule_b1b64857",
+      "frames": 40,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.14,
+      "last_step": 0
+    },
+    "莉賽特的好運": {
+      "id": "rule_c0f4b79f",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.87,
+      "last_step": 0
+    },
+    "莉賽特的假期": {
+      "id": "rule_e47d7d64",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.48,
+      "last_step": 0
+    },
+    "莉賽特的憂鬱": {
+      "id": "rule_7e785de2",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.2,
+      "last_step": 0
+    },
+    "為了未來的選擇": {
+      "id": "rule_3a1aecb4",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.07,
+      "last_step": 0
+    },
+    "在這張卡牌上賭上一切": {
+      "id": "rule_2b0e12f4",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.08,
+      "last_step": 0
+    },
+    "工坊的宣傳策略": {
+      "id": "rule_ceb446a7",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.95,
+      "last_step": 0
+    },
+    "度過一段悠閒的時光": {
+      "id": "rule_8161bd35",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.25,
+      "last_step": 0
+    },
+    "沙灘排球比賽預賽": {
+      "id": "rule_9c72ffe3",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.49,
+      "last_step": 0
+    },
+    "簡單的測試": {
+      "id": "rule_d12547ea",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.9,
+      "last_step": 0
+    },
+    "閒暇時間": {
+      "id": "rule_3b2ddcb6",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.47,
+      "last_step": 0
+    },
+    "偶然的發現": {
+      "id": "rule_d3b31cb3",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 4.42,
+      "last_step": 0
+    },
+    "今日天氣一打雷": {
+      "id": "rule_1e8502f4",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 2.68,
+      "last_step": 0
+    },
+    "新設部門努力中！": {
+      "id": "rule_d0fab7fb",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.98,
+      "last_step": 0
+    },
+    "今日天氣一暴雪": {
+      "id": "rule_62514638",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 3.39,
+      "last_step": 0
+    },
+    "突發遭遇一強盜騎土": {
+      "id": "rule_c13265b6",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.97,
+      "last_step": 0
+    },
+    "花中隱藏的力量": {
+      "id": "rule_717a1cb7",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 5.63,
+      "last_step": 0
+    },
+    "意料之外的鼓勵": {
+      "id": "rule_d7316328",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 3.03,
+      "last_step": 0
+    },
+    "突發遭遇一掠奪者": {
+      "id": "rule_2b282d8b",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 2.05,
+      "last_step": 0
+    },
+    "初版強化劑": {
+      "id": "rule_09d71a37",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 2.17,
+      "last_step": 0
+    },
+    "使用手持電風扇": {
+      "id": "rule_64893aa5",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.13,
+      "last_step": 0
+    },
+    "教團的失物": {
+      "id": "rule_f63b13d8",
+      "frames": 37,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.51,
+      "last_step": 0
+    },
+    "兔子旁邊是兔子旁邊是兔子": {
+      "id": "rule_8b8c97c8",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.48,
+      "last_step": 0
+    },
+    "午後沙龍 ": {
+      "id": "rule_1e71c233",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.93,
+      "last_step": 0
+    },
+    "顧客至上": {
+      "id": "rule_123b3bbe",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.02,
+      "last_step": 0
+    },
+    "變種兔子陷阱": {
+      "id": "rule_9778b7cc",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.98,
+      "last_step": 0
+    },
+    "稍不留神就會吃虧": {
+      "id": "rule_6a1ce4d4",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.94,
+      "last_step": 0
+    },
+    "湯為誰而煮": {
+      "id": "rule_fb521c79",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.96,
+      "last_step": 0
+    },
+    "略感負擔的童心": {
+      "id": "rule_5b25e998",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 4.1,
+      "last_step": 0
+    },
+    "訓練如實戰": {
+      "id": "rule_72c557ea",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.24,
+      "last_step": 0
+    },
+    "在這行可是寶物": {
+      "id": "rule_44623fad",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.93,
+      "last_step": 0
+    },
+    "薇絲塔的戰術時光": {
+      "id": "rule_f00f2cad",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.71,
+      "last_step": 0
+    },
+    "蝦子的處世之道": {
+      "id": "rule_0baa8286",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.95,
+      "last_step": 0
+    },
+    "救命恩人": {
+      "id": "rule_a362f608",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.85,
+      "last_step": 0
+    },
+    "超越語言的體驗": {
+      "id": "rule_903aeb41",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 1.2,
+      "last_step": 0
+    },
+    "並非雜技師": {
+      "id": "rule_619df031",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 2.04,
+      "last_step": 0
+    },
+    "進來的時候可以随你的心意": {
+      "id": "rule_730da255",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.53,
+      "last_step": 0
+    },
+    "物種的進化": {
+      "id": "rule_06f755dc",
+      "frames": 35,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.58,
+      "last_step": 0
+    },
+    "列車月台 - 卡萊德": {
+      "id": "rule_3f5b190a",
+      "frames": 0,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.0,
+      "last_step": -1
+    },
+    "向持花石像祈禱。": {
+      "id": "rule_14fbbfbf",
+      "frames": 0,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.0,
+      "last_step": -1
+    },
+    "風月堂的切磋修行 [7ffb]": {
+      "id": "rule_8d157ffb",
+      "frames": 0,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.0,
+      "last_step": -1
+    },
+    "救援團補給 [fe40]": {
+      "id": "rule_cb51fe40",
+      "frames": 0,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.0,
+      "last_step": -1
+    },
+    "未知的商人 [141f]": {
+      "id": "rule_4244141f",
+      "frames": 0,
+      "triggered": 0,
+      "jumped": 0,
+      "ms_per_frame": 0.0,
+      "last_step": -1
+    }
+  },
+  "never_triggered": [
+    "入場選擇 - 快轉所有事件",
+    "文書工作總是晴轉陰",
+    "自動選擇 - 受理討伐委託",
+    "代為購買",
+    "自動選擇 - 阿卡農",
+    "迷宮探勘",
+    "繼續訓練",
+    "襲擊",
+    "突髮遭遇史萊姆",
+    "溫泉慶典準備 - 邏輯判定",
+    "兔子旁邊是兔子旁邊是兔子",
+    "午後沙龍 ",
+    "莉賽特的好運",
+    "莉賽特的假期",
+    "莉賽特的憂鬱",
+    "為了未來的選擇",
+    "在這張卡牌上賭上一切",
+    "顧客至上",
+    "工坊的宣傳策略",
+    "度過一段悠閒的時光",
+    "沙灘排球比賽預賽",
+    "簡單的測試",
+    "風月堂的切磋修行 [983a]",
+    "救援團補給 [e4b1]",
+    "未知的商人 [306e]",
+    "列車月台 - 弗洛拉",
+    "Auto Skip",
+    "點擊以繼續",
+    "請講關於初戀的故事",
+    "變種兔子陷阱",
+    "閒暇時間",
+    "稍不留神就會吃虧",
+    "湯為誰而煮",
+    "自動選擇 - 跳過戰鬥",
+    "略感負擔的童心",
+    "訓練如實戰",
+    "在這行可是寶物",
+    "薇絲塔的戰術時光",
+    "偶然的發現",
+    "今日天氣一打雷",
+    "新設部門努力中！",
+    "今日天氣一暴雪",
+    "突發遭遇一強盜騎土",
+    "花中隱藏的力量",
+    "蝦子的處世之道",
+    "意料之外的鼓勵",
+    "突發遭遇一掠奪者",
+    "救命恩人",
+    "超越語言的體驗",
+    "並非雜技師",
+    "初版強化劑",
+    "使用手持電風扇",
+    "進來的時候可以随你的心意",
+    "教團的失物",
+    "物種的進化"
+  ],
+  "never_evaluated": [
+    "列車月台 - 卡萊德",
+    "向持花石像祈禱。",
+    "風月堂的切磋修行 [7ffb]",
+    "救援團補給 [fe40]",
+    "未知的商人 [141f]"
+  ],
+  "task": "C:\\Code play first\\ocr-trigger-clicker\\tests\\data\\fixture_task.json",
+  "seed": 1,
+  "frame_pool": [
+    "test.png",
+    "test2.png",
+    "test3.png",
+    "starsavior_training_live.png"
+  ],
+  "groups": {
+    "enabled": 4,
+    "total": 5,
+    "all_loop_parallel": true
+  },
+  "group_rounds": {}
+}

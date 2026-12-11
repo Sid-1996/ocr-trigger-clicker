@@ -1,0 +1,129 @@
+{
+  "models_identical": true,
+  "sizes": {
+    "roi_200x100": {
+      "cpu_boxes": 5,
+      "dml_boxes": 5,
+      "matched_same_text": 5,
+      "exact_identical_records": 2,
+      "missing_in_dml": [],
+      "added_in_dml": [],
+      "max_confidence_delta": 1.4e-05,
+      "max_box_delta_px": 0.0,
+      "confidence_deltas": [
+        -7e-06,
+        -1.4e-05,
+        0.0,
+        -4e-06,
+        0.0
+      ],
+      "box_deltas_px": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "roi_600x400": {
+      "cpu_boxes": 6,
+      "dml_boxes": 6,
+      "matched_same_text": 6,
+      "exact_identical_records": 4,
+      "missing_in_dml": [],
+      "added_in_dml": [],
+      "max_confidence_delta": 4e-06,
+      "max_box_delta_px": 0.0,
+      "confidence_deltas": [
+        -4e-06,
+        -1e-06,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "box_deltas_px": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "full_1280x720": {
+      "cpu_boxes": 11,
+      "dml_boxes": 11,
+      "matched_same_text": 11,
+      "exact_identical_records": 3,
+      "missing_in_dml": [],
+      "added_in_dml": [],
+      "max_confidence_delta": 3e-06,
+      "max_box_delta_px": 0.0,
+      "confidence_deltas": [
+        -3e-06,
+        -1e-06,
+        0.0,
+        -1e-06,
+        0.0,
+        -1e-06,
+        0.0,
+        -1e-06,
+        -1e-06,
+        -2e-06,
+        -1e-06
+      ],
+      "box_deltas_px": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "full_1920x1080": {
+      "cpu_boxes": 12,
+      "dml_boxes": 12,
+      "matched_same_text": 12,
+      "exact_identical_records": 6,
+      "missing_in_dml": [],
+      "added_in_dml": [],
+      "max_confidence_delta": 4e-06,
+      "max_box_delta_px": 0.0,
+      "confidence_deltas": [
+        -3e-06,
+        -1e-06,
+        0.0,
+        0.0,
+        2e-06,
+        0.0,
+        -1e-06,
+        0.0,
+        0.0,
+        0.0,
+        -1e-06,
+        -4e-06
+      ],
+      "box_deltas_px": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

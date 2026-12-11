@@ -1,0 +1,100 @@
+{
+  "baseline_boxes": 12,
+  "baseline_status": "ok",
+  "runtime_rec_batch_num_initial": 1,
+  "note": "Re-run with no concurrent OCR load; status/reason recorded per batch.",
+  "batches": {
+    "1": {
+      "avg_ms": 1021.57,
+      "p50_ms": 1023.99,
+      "min_ms": 999.68,
+      "boxes": 12,
+      "statuses": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "exact_equal_to_batch1": true,
+      "differing_boxes": 0
+    },
+    "2": {
+      "avg_ms": 1259.63,
+      "p50_ms": 876.15,
+      "min_ms": 795.74,
+      "boxes": 12,
+      "statuses": [
+        "error",
+        "error",
+        "error",
+        "error",
+        "ok"
+      ],
+      "exact_equal_to_batch1": true,
+      "differing_boxes": 0,
+      "example_diff": []
+    },
+    "4": {
+      "avg_ms": 1249.16,
+      "p50_ms": 1276.8,
+      "min_ms": 776.37,
+      "boxes": 12,
+      "statuses": [
+        "error",
+        "error",
+        "error",
+        "error",
+        "ok"
+      ],
+      "exact_equal_to_batch1": true,
+      "differing_boxes": 0,
+      "example_diff": []
+    },
+    "6": {
+      "avg_ms": 1125.64,
+      "p50_ms": 778.7,
+      "min_ms": 776.17,
+      "boxes": 12,
+      "statuses": [
+        "error",
+        "error",
+        "error",
+        "error",
+        "ok"
+      ],
+      "exact_equal_to_batch1": true,
+      "differing_boxes": 0
+    },
+    "8": {
+      "avg_ms": 1119.79,
+      "p50_ms": 781.53,
+      "min_ms": 767.63,
+      "boxes": 12,
+      "statuses": [
+        "error",
+        "error",
+        "error",
+        "error",
+        "ok"
+      ],
+      "exact_equal_to_batch1": true,
+      "differing_boxes": 0
+    },
+    "16": {
+      "avg_ms": 1127.83,
+      "p50_ms": 790.21,
+      "min_ms": 776.67,
+      "boxes": 12,
+      "statuses": [
+        "error",
+        "error",
+        "error",
+        "error",
+        "ok"
+      ],
+      "exact_equal_to_batch1": true,
+      "differing_boxes": 0
+    }
+  }
+}

@@ -1,0 +1,359 @@
+{
+  "meta": {
+    "generated_at": "2026-12-09T19:39:36+08:00",
+    "branch": "master",
+    "head": "6fdc3d321f166b41860ba1566da3994aa2db6cff",
+    "worktree_dirty": true,
+    "python": "3.13.14 (main, Jun 23 2026, 15:19:27) [MSC v.1944 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.22631-SP0",
+    "machine": "AMD64",
+    "cpu_name": "Intel(R) Core(TM) i5-7600K CPU @ 3.80GHz",
+    "logical_cpus": 4,
+    "deps": {
+      "opencv-python": "5.0.0.93",
+      "numpy": "2.5.2",
+      "mss": "10.2.0",
+      "rapidocr-onnxruntime": "1.4.4",
+      "onnxruntime": "1.29.0",
+      "PyQt6": "6.11.0",
+      "dxcam": "0.3.0"
+    },
+    "image": "C:\\Code play first\\ocr-trigger-clicker\\tests\\data\\test.png"
+  },
+  "sections": {
+    "ocr_init": {
+      "init_engine_total_ms": 962.172,
+      "rapidocr_constructions": 2,
+      "construction_ms_each": [
+        418.324,
+        414.51
+      ],
+      "duplicate_waste_ms": 414.51,
+      "init_engine_guarded_call_ms": 0.0031,
+      "onnx_available_providers": [
+        "AzureExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "kwargs_provider_requested": [
+        "DmlExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "note": "DML requested in kwargs but provider list shows whether it is actually available."
+    },
+    "ocr_full_frames": {
+      "1280x720": {
+        "n": 8,
+        "min": 594.577,
+        "avg": 764.128,
+        "p50": 732.525,
+        "p95": 987.389,
+        "p99": 1031.014,
+        "max": 1041.92,
+        "stdev": 143.883
+      },
+      "1600x900": {
+        "n": 7,
+        "min": 778.815,
+        "avg": 1013.455,
+        "p50": 1024.068,
+        "p95": 1255.547,
+        "p99": 1315.859,
+        "max": 1330.937,
+        "stdev": 163.12
+      },
+      "1920x1080": {
+        "n": 6,
+        "min": 1107.548,
+        "avg": 1231.896,
+        "p50": 1170.448,
+        "p95": 1415.245,
+        "p99": 1421.152,
+        "max": 1422.628,
+        "stdev": 127.469
+      }
+    },
+    "ocr_rois": {
+      "200x100": {
+        "n": 20,
+        "min": 4.617,
+        "avg": 8.692,
+        "p50": 6.027,
+        "p95": 31.712,
+        "p99": 32.018,
+        "max": 32.094,
+        "stdev": 7.843
+      },
+      "600x400": {
+        "n": 12,
+        "min": 68.868,
+        "avg": 96.632,
+        "p50": 94.241,
+        "p95": 123.766,
+        "p99": 125.889,
+        "max": 126.42,
+        "stdev": 17.002
+      },
+      "1280x720": {
+        "n": 6,
+        "min": 517.775,
+        "avg": 654.032,
+        "p50": 617.611,
+        "p95": 818.565,
+        "p99": 841.926,
+        "max": 847.766,
+        "stdev": 106.819
+      }
+    },
+    "prepare_image": {
+      "ROI 200x100": {
+        "preprocess_false_ms": {
+          "n": 200,
+          "min": 0.0,
+          "avg": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.001,
+          "max": 0.008,
+          "stdev": 0.001
+        },
+        "preprocess_true_ms": {
+          "n": 100,
+          "min": 0.031,
+          "avg": 0.035,
+          "p50": 0.032,
+          "p95": 0.035,
+          "p99": 0.137,
+          "max": 0.195,
+          "stdev": 0.019
+        }
+      },
+      "full 1920x1080": {
+        "preprocess_false_ms": {
+          "n": 200,
+          "min": 0.0,
+          "avg": 0.0,
+          "p50": 0.0,
+          "p95": 0.001,
+          "p99": 0.001,
+          "max": 0.008,
+          "stdev": 0.001
+        },
+        "preprocess_true_ms": {
+          "n": 10,
+          "min": 5.297,
+          "avg": 6.321,
+          "p50": 6.318,
+          "p95": 7.221,
+          "p99": 7.35,
+          "max": 7.382,
+          "stdev": 0.628
+        }
+      }
+    },
+    "executor_overhead": {
+      "recognize_via_executor_ms": {
+        "n": 12,
+        "min": 61.09,
+        "avg": 63.585,
+        "p50": 62.922,
+        "p95": 67.791,
+        "p99": 70.222,
+        "max": 70.83,
+        "stdev": 2.551
+      },
+      "direct_engine_call_ms": {
+        "n": 12,
+        "min": 60.675,
+        "avg": 63.721,
+        "p50": 63.74,
+        "p95": 66.346,
+        "p99": 67.63,
+        "max": 67.951,
+        "stdev": 1.791
+      },
+      "executor_overhead_ms_est": -0.136,
+      "note": "recognize() submits to a max_workers=1 executor and waits; direct call skips queue."
+    },
+    "static_vs_changing": {
+      "static_ms": {
+        "n": 12,
+        "min": 61.734,
+        "avg": 65.151,
+        "p50": 65.721,
+        "p95": 68.885,
+        "p99": 69.65,
+        "max": 69.841,
+        "stdev": 2.466
+      },
+      "changing_ms": {
+        "n": 12,
+        "min": 68.387,
+        "avg": 73.144,
+        "p50": 71.64,
+        "p95": 81.051,
+        "p99": 85.585,
+        "max": 86.719,
+        "stdev": 4.773
+      }
+    },
+    "crop_hash_and_cache": {
+      "crop_hash_200x100_ms": {
+        "n": 100,
+        "min": 0.094,
+        "avg": 0.1,
+        "p50": 0.095,
+        "p95": 0.113,
+        "p99": 0.199,
+        "max": 0.204,
+        "stdev": 0.018
+      },
+      "crop_hash_600x400_ms": {
+        "n": 100,
+        "min": 1.127,
+        "avg": 1.343,
+        "p50": 1.234,
+        "p95": 1.779,
+        "p99": 3.549,
+        "max": 4.018,
+        "stdev": 0.397
+      },
+      "crop_hash_1920x1080_ms": {
+        "n": 30,
+        "min": 11.923,
+        "avg": 14.981,
+        "p50": 14.245,
+        "p95": 19.815,
+        "p99": 24.112,
+        "max": 25.554,
+        "stdev": 2.912
+      },
+      "ocr_crop_scenario": {
+        "cold_ms": 16.188,
+        "cold_ocr_calls": 1,
+        "intraframe_hit_ms": 0.005,
+        "intraframe_ocr_calls": 0,
+        "crossframe_hash_hit_ms": 0.081,
+        "crossframe_ocr_calls": 0,
+        "changed_pixel_miss_ms": 4.647,
+        "changed_pixel_ocr_calls": 1
+      }
+    },
+    "rule_counts": {
+      "10": {
+        "all_miss_ms": 99.716,
+        "all_miss_ms_per_rule": 9.972,
+        "all_hit_ms": 51.065,
+        "all_hit_ms_per_rule": 5.106,
+        "all_hit_extra_ocr_calls": 1
+      },
+      "20": {
+        "all_miss_ms": 102.786,
+        "all_miss_ms_per_rule": 5.139,
+        "all_hit_ms": 65.161,
+        "all_hit_ms_per_rule": 3.258,
+        "all_hit_extra_ocr_calls": 1
+      },
+      "50": {
+        "all_miss_ms": 331.428,
+        "all_miss_ms_per_rule": 6.629,
+        "all_hit_ms": 54.387,
+        "all_hit_ms_per_rule": 1.088,
+        "all_hit_extra_ocr_calls": 1
+      },
+      "80": {
+        "all_miss_ms": 528.073,
+        "all_miss_ms_per_rule": 6.601,
+        "all_hit_ms": 52.835,
+        "all_hit_ms_per_rule": 0.66,
+        "all_hit_extra_ocr_calls": 1
+      }
+    },
+    "template_matching": {
+      "ROI600x400_5cand": {
+        "n": 5,
+        "min": 31.364,
+        "avg": 32.977,
+        "p50": 32.289,
+        "p95": 36.39,
+        "p99": 37.186,
+        "max": 37.385,
+        "stdev": 2.245
+      },
+      "full_5cand": {
+        "n": 5,
+        "min": 267.137,
+        "avg": 268.556,
+        "p50": 268.713,
+        "p95": 269.818,
+        "p99": 270.014,
+        "max": 270.063,
+        "stdev": 0.966
+      },
+      "ROI600x400_13scale": {
+        "n": 5,
+        "min": 79.566,
+        "avg": 80.27,
+        "p50": 80.039,
+        "p95": 81.406,
+        "p99": 81.605,
+        "max": 81.654,
+        "stdev": 0.752
+      }
+    },
+    "capture": {
+      "window": {
+        "title": "OCR trigger performance audit · OpenCode",
+        "rect": {
+          "x": -8,
+          "y": -8,
+          "w": 1936,
+          "h": 1096
+        },
+        "hwnd": 1837276
+      },
+      "foreground_pynput_ms": {
+        "n": 12,
+        "min": 30.2,
+        "avg": 33.054,
+        "p50": 33.415,
+        "p95": 33.965,
+        "p99": 34.026,
+        "max": 34.041,
+        "stdev": 1.02
+      },
+      "background_frida_ms": {
+        "n": 12,
+        "min": 30.406,
+        "avg": 33.042,
+        "p50": 33.142,
+        "p95": 34.072,
+        "p99": 34.094,
+        "max": 34.099,
+        "stdev": 0.952
+      }
+    },
+    "gui_gil": {
+      "idle_ms": {
+        "n": 8,
+        "min": 62.861,
+        "avg": 66.855,
+        "p50": 66.657,
+        "p95": 69.943,
+        "p99": 69.989,
+        "max": 70.0,
+        "stdev": 2.631
+      },
+      "gui_busy_ms": {
+        "n": 8,
+        "min": 64.713,
+        "avg": 77.767,
+        "p50": 68.978,
+        "p95": 115.477,
+        "p99": 128.979,
+        "max": 132.355,
+        "stdev": 21.408
+      },
+      "note": "Synthetic offscreen Qt timer doing list rebuilds; not real game GUI. If GIL-bound, GUI busy should inflate OCR wall time without raising its own CPU."
+    }
+  }
+}

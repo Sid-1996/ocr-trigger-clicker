@@ -18,6 +18,8 @@ _diag_*
 *.exe
 .ruff_cache/
 custom_models/
+# Prototype DML 下載的 OCR 模型（ONNX 15MB，可重新下載，不入版控）
+/devtools/prototype/dml_gpu/models/
 tasks/
 !docs/tasks/
 *任務*.json

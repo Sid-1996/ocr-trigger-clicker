@@ -1,0 +1,25 @@
+{
+  "note": "Fresh ORT sessions with the same models and provider list as the RapidOCR prototype; per-node provider assignment from ORT profiling proves GPU/CPU execution.",
+  "det": {
+    "model": "C:\\Users\\user\\AppData\\Local\\Temp\\opencode\\otc-dml-prototype\\venv-dml\\Lib\\site-packages\\rapidocr_onnxruntime\\models\\ch_PP-OCRv4_det_infer.onnx",
+    "input_shape": "['p2o.DynamicDimension.0', 3, 'p2o.DynamicDimension.1', 'p2o.DynamicDimension.2']",
+    "session_providers": [
+      "DmlExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "node_provider_counts": {},
+    "node_names": {},
+    "profile_file": "C:\\Code play first\\ocr-trigger-clicker\\devtools\\prototype\\dml_gpu\\results\\det_profile_2026-12-09_19-56-28.json"
+  },
+  "rec": {
+    "model": "C:\\Code play first\\ocr-trigger-clicker\\devtools\\prototype\\dml_gpu\\models\\chinese_cht_rec_mobile.onnx",
+    "input_shape": "[1, 3, 48, 320]",
+    "session_providers": [
+      "DmlExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "node_provider_counts": {},
+    "node_names": {},
+    "profile_file": "C:\\Code play first\\ocr-trigger-clicker\\devtools\\prototype\\dml_gpu\\results\\rec_profile_2026-12-09_19-56-29.json"
+  }
+}

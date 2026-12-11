@@ -1,0 +1,7 @@
+[
+{"cat" : "Session","pid" :15376,"tid" :16268,"dur" :17364,"ts" :6,"ph" : "X","name" :"model_loading_uri","args" : {}},
+{"cat" : "Session","pid" :15376,"tid" :16268,"dur" :347756,"ts" :47373,"ph" : "X","name" :"session_initialization","args" : {}},
+{"cat" : "Node","pid" :15376,"tid" :16268,"dur" :1583,"ts" :400457,"ph" : "X","name" :"DmlFusedNode_0_0_kernel_time","args" : {"parameter_size" : "0","provider" : "DmlExecutionProvider","op_name" : "DmlFusedNode_0_0","input_type_shape" : [{"float":[1,3,48,320]}],"node_index" : "425","output_type_shape" : [{"float":[1,40,18385]}],"activation_size" : "184320","output_size" : "2941600","thread_scheduling_stats" : {"main_thread": {"thread_pool_name": "session-2-intra-op", "thread_id": "16268", "block_size": [], "core": -1, "Distribution": 0, "DistributionEnqueue": 0, "Run": 0, "Wait": 0, "WaitRevoke": 0}, "sub_threads": {"14116": {"num_run": 0, "core": -1},"17196": {"num_run": 0, "core": -1},"2244": {"num_run": 0, "core": -1}}}}},
+{"cat" : "Session","pid" :15376,"tid" :16268,"dur" :1595,"ts" :400454,"ph" : "X","name" :"SequentialExecutor::Execute","args" : {}},
+{"cat" : "Session","pid" :15376,"tid" :16268,"dur" :5163,"ts" :399547,"ph" : "X","name" :"model_run","args" : {}}
+]
