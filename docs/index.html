@@ -257,9 +257,127 @@
     nav ul li a { font-size: 0.78rem; }
     section { padding: 2.5rem 0; }
   }
+
+  /* ── 活起來升級：極光/網格 Hero、進場動畫、聚光燈卡片、捲動進度 ── */
+  #scroll-progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 200;
+    background: linear-gradient(90deg, var(--accent), #58a6ff, #d29922); transition: width .1s linear; }
+  nav.scrolled { box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  nav ul li a.active { color: var(--accent); }
+
+  .hero::before { content: ''; position: absolute; inset: -20%;
+    background:
+      radial-gradient(circle at 25% 30%, rgba(46,160,67,.28), transparent 45%),
+      radial-gradient(circle at 75% 20%, rgba(31,111,235,.30), transparent 45%),
+      radial-gradient(circle at 60% 85%, rgba(210,153,34,.16), transparent 45%);
+    animation: aurora 14s ease-in-out infinite alternate;
+    transform: translate(calc(var(--px,0)*14px), calc(var(--py,0)*10px)); }
+  .hero::after { content: ''; position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(88,166,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(88,166,255,.07) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%); }
+  @keyframes aurora { from { opacity:.75; } to { opacity:1; scale:1.06; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+  .hero .subtitle, .hero h1, .hero p.hero-desc, .hero .actions, .hero-stats { animation: rise .8s ease backwards; }
+  .hero h1 { animation-delay: .08s; } .hero p.hero-desc { animation-delay: .16s; }
+  .hero .actions { animation-delay: .24s; } .hero-stats { animation-delay: .36s; }
+  .hero h1 .grad { background: linear-gradient(90deg,#3fb950,#58a6ff,#eac54f,#3fb950); background-size: 220% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; animation: gradmove 7s linear infinite; }
+  @keyframes gradmove { to { background-position: 220% 0; } }
+
+  .hero-stats { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 2.2rem; position: relative; z-index: 1; }
+  .stat { background: rgba(22,27,34,.72); border: 1px solid var(--border); border-radius: 10px; padding: .7rem 1.3rem; min-width: 130px;
+    backdrop-filter: blur(6px); transition: transform .2s, border-color .2s; }
+  .stat:hover { transform: translateY(-3px); border-color: var(--border-hover); }
+  .stat strong { display: block; font-size: 1.25rem; color: var(--accent); line-height: 1.3; }
+  .stat span { font-size: .8rem; color: var(--text-secondary); }
+
+  /* 捲動進場（JS 加 .in；animation backwards 結束後不影響 hover） */
+  .reveal { opacity: 0; }
+  .reveal.in { opacity: 1; animation: rise .65s ease backwards; }
+
+  /* 卡片聚光燈：滑鼠附近透出光暈 */
+  .feature-card, .path-card, .pattern-card, .principle-card, .req-card { position: relative; overflow: hidden; }
+  .feature-card::before, .path-card::before, .pattern-card::before, .principle-card::before, .req-card::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .25s;
+    background: radial-gradient(340px circle at var(--mx,50%) var(--my,50%), rgba(88,166,255,.13), transparent 65%); }
+  .feature-card:hover::before, .path-card:hover::before, .pattern-card:hover::before,
+  .principle-card:hover::before, .req-card:hover::before { opacity: 1; }
+
+  /* ── 互動示範：模擬遊戲視窗 ── */
+  .demo-window { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--bg-secondary);
+    box-shadow: 0 18px 50px rgba(0,0,0,.45); text-align: left; }
+  .demo-bar { display: flex; align-items: center; gap: .5rem; padding: .55rem .9rem; background: #0d1117; border-bottom: 1px solid var(--border);
+    color: var(--text-secondary); font-size: .8rem; }
+  .demo-bar .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .demo-body { display: grid; grid-template-columns: 1.55fr 1fr; }
+  .demo-stage { position: relative; aspect-ratio: 16/9; overflow: hidden;
+    background: linear-gradient(180deg,#12263f 0%,#1a3a5c 55%,#0d1b2c 100%); }
+  .demo-stage .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 28%;
+    background: linear-gradient(180deg, rgba(63,185,80,.20), rgba(0,0,0,.35)), repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.05) 46px 48px); }
+  .roi-box { position: absolute; inset: 7%; border: 1.5px dashed rgba(88,166,255,.75); border-radius: 8px; pointer-events: none; }
+  .roi-box span { position: absolute; top: -11px; left: 8px; background: #1f6feb; color: #fff; font-size: .68rem; padding: 0 .45rem; border-radius: 4px; }
+  .mock-ui { position: absolute; font-weight: 700; color: #fff; border-radius: 8px; padding: .5rem 1rem; font-size: .92rem;
+    background: rgba(13,17,23,.72); border: 1px solid rgba(255,255,255,.35); transition: transform .12s, background .12s; white-space: nowrap; }
+  .mock-ui.pressed { transform: scale(.93); background: var(--accent); }
+  .mock-note { position: absolute; left: 10%; top: 14%; color: rgba(255,255,255,.75); font-size: .8rem; }
+  .mock-modal { position: absolute; left: 50%; top: 46%; transform: translate(-50%,-50%) scale(.9); opacity: 0; pointer-events: none;
+    background: rgba(22,27,34,.96); border: 1px solid #d29922; border-radius: 10px; padding: 1rem 1.4rem; text-align: center;
+    color: #e6edf3; transition: opacity .25s, transform .25s; z-index: 4; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+  .mock-modal.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  .mock-modal .mock-ui { position: static; display: inline-block; margin-top: .5rem; background: var(--accent); border-color: transparent; }
+  .scanline { position: absolute; left: 7%; right: 7%; height: 54px; top: 0; opacity: 0; pointer-events: none; z-index: 3;
+    background: linear-gradient(180deg, transparent, rgba(63,185,80,.35) 70%, rgba(63,185,80,.8)); }
+  .demo-stage.scanning .scanline { opacity: 1; animation: scanY 1.15s ease-in-out; }
+  @keyframes scanY { from { transform: translateY(-60px); } to { transform: translateY(340px); } }
+  .bbox { position: absolute; border: 2px solid #3fb950; border-radius: 6px; z-index: 5; opacity: 0; pointer-events: none;
+    box-shadow: 0 0 0 2px rgba(63,185,80,.25); }
+  .bbox.show { opacity: 1; animation: bboxpop .3s ease backwards; }
+  @keyframes bboxpop { from { transform: scale(1.18); } to { transform: scale(1); } }
+  .bbox span { position: absolute; top: -22px; left: -2px; background: #238636; color: #fff; font-size: .68rem; padding: 1px 7px; border-radius: 4px; white-space: nowrap; }
+  .mock-cursor { position: absolute; width: 22px; height: 22px; z-index: 6; pointer-events: none; left: 18%; top: 78%;
+    transition: left .55s cubic-bezier(.45,0,.25,1), top .55s cubic-bezier(.45,0,.25,1); filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+  .ripple { position: absolute; width: 16px; height: 16px; margin: -8px; border-radius: 50%; border: 2px solid #3fb950; z-index: 6; opacity: 0; pointer-events: none; }
+  .ripple.go { animation: rip .55s ease-out; }
+  @keyframes rip { 0% { opacity: 1; transform: scale(.4); } 100% { opacity: 0; transform: scale(3.2); } }
+  .demo-log { background: #0d1117; border-left: 1px solid var(--border); padding: .9rem 1rem; font-family: ui-monospace, Consolas, monospace;
+    font-size: .78rem; line-height: 1.75; color: var(--text-secondary); min-height: 180px; }
+  .demo-log .log-title { color: var(--text-primary); font-weight: 700; margin-bottom: .3rem; font-family: inherit; }
+  .demo-log .li { animation: rise .3s ease backwards; }
+  .demo-log .ok { color: #3fb950; } .demo-log .act { color: #58a6ff; } .demo-log .dim { color: var(--text-muted); }
+  .demo-controls { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; justify-content: center; margin-top: 1.1rem; }
+  .demo-chip { appearance: none; font-family: inherit; cursor: pointer; color: var(--text-secondary); background: var(--bg-secondary);
+    border: 1px solid var(--border); border-radius: 999px; padding: .45rem 1.1rem; font-size: .88rem; transition: all .2s; }
+  .demo-chip:hover { border-color: var(--border-hover); color: var(--text-primary); transform: translateY(-1px); }
+  .demo-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .demo-play { border-radius: 999px; }
+  .demo-status { text-align: center; color: var(--text-muted); font-size: .85rem; margin-top: .6rem; min-height: 1.4em; }
+  @media (max-width: 640px) { .demo-body { grid-template-columns: 1fr; } .demo-log { border-left: none; border-top: 1px solid var(--border); min-height: 120px; } .mock-ui { font-size: .78rem; padding: .4rem .7rem; } }
+
+  /* ── 回到頂部 / 燈箱切換 ── */
+  #back-top { position: fixed; right: 18px; bottom: 18px; z-index: 150; width: 46px; height: 46px; border-radius: 50%;
+    border: 1px solid var(--border); background: var(--bg-card); color: var(--accent); font-size: 1.2rem; cursor: pointer;
+    opacity: 0; pointer-events: none; transform: translateY(8px); transition: all .25s; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  #back-top.show { opacity: 1; pointer-events: auto; transform: none; }
+  #back-top:hover { border-color: var(--accent); background: var(--accent); color: #fff; }
+  #lightbox { flex-direction: column; gap: .6rem; }
+  #lb-cap { color: #e6edf3; font-size: .9rem; text-align: center; max-width: 86%; }
+  .lb-btn { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; font-size: 1.4rem;
+    border: 1px solid rgba(255,255,255,.35); background: rgba(22,27,34,.8); color: #fff; cursor: pointer; transition: all .2s; }
+  .lb-btn:hover { background: var(--accent); border-color: var(--accent); }
+  #lb-prev { left: 14px; } #lb-next { right: 14px; }
+  @media (max-width: 640px) { .lb-btn { width: 38px; height: 38px; } }
+
+  /* step-flow 箭頭呼吸 */
+  .step-flow .arrow { animation: pulse-arrow 1.6s ease-in-out infinite; display: inline-block; }
+  @keyframes pulse-arrow { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  .screenshot { transition: transform .25s, border-color .25s, box-shadow .25s; }
+  .screenshot:hover { transform: scale(1.008); border-color: var(--border-hover); box-shadow: 0 10px 36px rgba(0,0,0,.5); }
 </style>
 </head>
 <body>
+
+<div id="scroll-progress" aria-hidden="true"></div>
 
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
@@ -284,6 +402,7 @@
   <div class="container">
     <a href="#" class="logo">OCR <span>Trigger</span> Clicker</a>
     <ul>
+      <li><a href="#demo">示範</a></li>
       <li><a href="#features">功能</a></li>
       <li><a href="#screenshots">截圖</a></li>
       <li><a href="#guide">使用</a></li>
@@ -302,14 +421,60 @@
 <section class="hero">
   <div class="container">
     <div class="subtitle">Windows 10/11 · 安裝版，自動更新 · 開源 AGPLv3 · <span id="hero-version">v0.4.8</span></div>
-    <h1>OCR Trigger Clicker</h1>
-    <p>給一般玩家的免寫程式遊戲自動化工具 — 看畫面文字點兩下就建好規則，或錄製一遍操作自動轉成腳本，自動完成每日任務與重複操作。支援繁中 / English / 日本語介面、圖片比對、前景／後台／混合三種互動方式。</p>
+    <h1>OCR <span class="grad">Trigger</span> Clicker</h1>
+    <p class="hero-desc">給一般玩家的免寫程式遊戲自動化工具 — 看畫面文字點兩下就建好規則，或錄製一遍操作自動轉成腳本，自動完成每日任務與重複操作。支援繁中 / English / 日本語介面、圖片比對、前景／後台／混合三種互動方式。</p>
     <div class="actions">
       <a href="#download" class="btn btn-primary">下載最新版本</a>
       <a href="starsavior.html" class="btn btn-outline btn-star"><svg class="ico"><use href="#i-star"/></svg> StarSavior 任務</a>
       <a href="#guide" class="btn btn-outline">快速上手</a>
       <a href="https://github.com/Sid-1996/ocr-trigger-clicker" target="_blank" class="btn btn-outline">GitHub 原始碼</a>
     </div>
+    <div class="hero-stats" aria-label="重點數字">
+      <div class="stat"><strong>0 行程式碼</strong><span>不用寫程式</span></div>
+      <div class="stat"><strong data-count="3">0 種</strong><span>互動方式</span></div>
+      <div class="stat"><strong data-count="3">0 分鐘</strong><span>下載到跑起來</span></div>
+      <div class="stat"><strong data-count="16">0:9</strong><span>跨解析度通用</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ Interactive Demo ════════════ -->
+<section id="demo" style="padding-top:2.5rem;">
+  <div class="container">
+    <h2>先看它怎麼運作</h2>
+    <p class="section-desc">下面是模擬畫面：選一個你要找的東西，按播放，看工具怎麼自己找到它、點下去。（不需要下載）</p>
+    <div class="demo-window">
+      <div class="demo-bar"><span class="dot" style="background:#f85149"></span><span class="dot" style="background:#d29922"></span><span class="dot" style="background:#3fb950"></span><span style="margin-left:.4rem;">遊戲視窗（模擬）· OCR Trigger Clicker</span></div>
+      <div class="demo-body">
+        <div class="demo-stage" id="demo-stage">
+          <div class="ground"></div>
+          <div class="roi-box"><span>偵測範圍</span></div>
+          <div class="mock-note">主線任務 · 第 3 章</div>
+          <div class="mock-ui" id="mock-start" style="left:10%;top:60%;">開始任務</div>
+          <div class="mock-ui" id="mock-reward" style="right:10%;top:26%;">領取獎勵</div>
+          <div class="mock-modal" id="mock-modal">
+            <div>連線中斷</div>
+            <div class="mock-ui" id="mock-reconnect">重新連接</div>
+          </div>
+          <div class="scanline"></div>
+          <div class="bbox" id="demo-bbox"><span id="demo-bbox-label"></span></div>
+          <div class="ripple" id="demo-ripple"></div>
+          <svg class="mock-cursor" id="demo-cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2 L20 12 L11 14 L8 22 Z" fill="#fff" stroke="#0d1117" stroke-width="1.4"/></svg>
+        </div>
+        <div class="demo-log" id="demo-log" aria-label="模擬執行日誌">
+          <div class="log-title">執行日誌</div>
+          <div class="li dim">[系統] 目標視窗已選取</div>
+          <div class="li dim">[規則] 群組「每日任務」待命</div>
+        </div>
+      </div>
+    </div>
+    <div class="demo-controls" role="group" aria-label="選擇示範目標">
+      <button type="button" class="demo-chip active" data-demo="start">找「開始任務」</button>
+      <button type="button" class="demo-chip" data-demo="reward">找「領取獎勵」</button>
+      <button type="button" class="demo-chip" data-demo="reconnect">找「連線中斷」</button>
+      <button type="button" class="btn btn-primary demo-play" id="demo-play">▶ 播放示範</button>
+    </div>
+    <p class="demo-status" id="demo-status" aria-live="polite">選好目標，按「播放示範」就會跑一遍給你看。</p>
   </div>
 </section>
 
@@ -432,7 +597,7 @@
     <p class="section-desc">從下載到啟動，最快 3 分鐘。</p>
 
     <h3 style="margin-top:0;">快速入門</h3>
-    <ol class="doc-listline-height:2;">>
+    <ol class="doc-list">>
       <li><strong>下載安裝</strong>：從 <a href="https://github.com/Sid-1996/ocr-trigger-clicker/releases">GitHub Releases</a> 下載 <code>OCRTriggerClicker-win-Setup.exe</code>，執行安裝後啟動工具（之後新版本會自動更新）。</li>
       <li><strong>選目標視窗</strong>：在工具列選取你要操控的視窗（遊戲、ERP 系統、瀏覽器等）。</li>
       <li><strong>建立群組</strong>：按工具列的「+ 群組」按鈕新增群組。預設是「執行一次」+「依序執行」。</li>
@@ -444,7 +609,7 @@
     </ol>
 
     <h3 style="margin-top:1.5rem;">進階技巧</h3>
-    <ul class="doc-listline-height:2;">>
+    <ul class="doc-list">>
       <li><strong>縮小 ROI</strong>：偵測區域越小，OCR 速度越快。建議只框選包含目標文字的最小範圍。</li>
       <li><strong>加等待</strong>：在動作步驟之間加「等待（wait）」，讓畫面有時間變化。</li>
       <li><strong>用 jump 跳轉</strong>：在規則間跳轉（限同群組內），可實現條件分支流程。</li>
@@ -465,7 +630,7 @@
     <div class="pattern-card" id="tool-ocr">
       <h4><svg class="ico"><use href="#i-search"/></svg> OCR 診斷面板</h4>
       <p>即時顯示目標視窗中所有可辨識的文字、位置與信心度。</p>
-      <ol class="doc-listfont-size:0.9rem;line-height:1.8;margin-top:6px;">>
+      <ol class="doc-list compact">>
         <li>按主介面上的「OCR 診斷」按鈕。</li>
         <li>面板開啟後，即時掃描目標視窗，列出所有辨識到的文字。</li>
         <li>點選任一筆文字，可以看到它的位置（ROI）和信心度。</li>
@@ -476,7 +641,7 @@
     <div class="pattern-card">
       <h4><svg class="ico"><use href="#i-cross"/></svg> ROI 框選</h4>
       <p>ROI（Region of Interest）就是你要偵測的畫面範圍。範圍越小，速度越快、準確度越高。</p>
-      <ol class="doc-listfont-size:0.9rem;line-height:1.8;margin-top:6px;">>
+      <ol class="doc-list compact">>
         <li>在「偵測文字」步驟中，按「框選偵測區域」按鈕。</li>
         <li>主視窗自動最小化，目標視窗跳到前景。</li>
         <li>在目標視窗上拖曳滑鼠，框選你要偵測的區域。</li>
@@ -487,7 +652,7 @@
     <div class="pattern-card">
       <h4><svg class="ico"><use href="#i-mouse"/></svg> Click Picker（點擊座標選取）</h4>
       <p>選取你要點擊的精確位置。</p>
-      <ol class="doc-listfont-size:0.9rem;line-height:1.8;margin-top:6px;">>
+      <ol class="doc-list compact">>
         <li>在點擊步驟中，按「選取點擊座標」按鈕。</li>
         <li>主視窗最小化，目標視窗跳到前景。</li>
         <li>在目標視窗上單擊你要點擊的位置。</li>
@@ -498,7 +663,7 @@
     <div class="pattern-card" id="tool-matchimage">
       <h4><svg class="ico"><use href="#i-image"/></svg> match_image 圖片比對</h4>
       <p>以圖找圖，不受背景文字干擾。無文字可辨識的按鈕或圖示建議優先選用。</p>
-      <ol class="doc-listfont-size:0.9rem;line-height:1.8;margin-top:6px;">>
+      <ol class="doc-list compact">>
         <li>在步驟中選擇「match_image（圖片比對）」。</li>
         <li>按「截取區域」從遊戲畫面截取圖片；必要時用「修剪圖片」把範圍剪到最準。</li>
         <li>按「框選搜尋區域」框選搜尋範圍。</li>
@@ -510,7 +675,7 @@
     <div class="pattern-card">
       <h4><svg class="ico"><use href="#i-flask"/></svg> 乾跑測試（Dry-run）</h4>
       <p>不實際執行動作，先看規則會發生什麼事。</p>
-      <ol class="doc-listfont-size:0.9rem;line-height:1.8;margin-top:6px;">>
+      <ol class="doc-list compact">>
         <li>選取你要測試的規則。</li>
         <li>按「▶測試」按鈕。偵測步驟會實際截圖辨識，但點擊／按鍵不會真的執行。</li>
         <li>查看結果，根據結果調整參數再測一次。</li>
@@ -520,7 +685,7 @@
     <div class="pattern-card" id="recording">
       <h4><svg class="ico"><use href="#i-clap"/></svg> 錄製操作（示範錄製）</h4>
       <p>不知道怎麼設定規則？直接錄一遍，工具自動轉成規則——不用一條條手動設定。</p>
-      <ol class="doc-listfont-size:0.9rem;line-height:1.8;margin-top:6px;">>
+      <ol class="doc-list compact">>
         <li>選取目標視窗，按「錄製操作」按鈕（或按 <kbd>F9</kbd>）開始錄製。</li>
         <li>在遊戲裡正常點擊要做的事情，錄製期間不搶焦點，可照常操作。</li>
         <li>再按一次 <kbd>F9</kbd>（或按「停止」）結束錄製。</li>
@@ -870,8 +1035,15 @@
   </div>
 </footer>
 
+<button id="back-top" type="button" aria-label="回到最上方">↑</button>
+
 <!-- ════════════ Lightbox ════════════ -->
-<div id="lightbox" role="dialog" aria-modal="true" aria-label="放大檢視截圖" onclick="this.classList.remove('show')"><img src="" alt=""></div>
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="放大檢視截圖" onclick="this.classList.remove('show')">
+  <button class="lb-btn" id="lb-prev" type="button" aria-label="上一張">‹</button>
+  <img src="" alt="">
+  <button class="lb-btn" id="lb-next" type="button" aria-label="下一張">›</button>
+  <div id="lb-cap"></div>
+</div>
 
 <script>
 // ── Dynamic version ──
@@ -933,14 +1105,201 @@ document.querySelectorAll('.feature-card').forEach(function(card) {
   };
 });
 
-// ── Screenshot lightbox ──
-document.querySelectorAll('.screenshot').forEach(function(img) {
-  img.onclick = function() {
-    var lb = document.getElementById('lightbox');
-    lb.querySelector('img').src = this.src;
-    lb.classList.add('show');
-  };
+// ── Screenshot lightbox（可左右切換 + 方向鍵）──
+var shotImgs = Array.prototype.slice.call(document.querySelectorAll('.screenshot'));
+var shotIdx = 0;
+function showShot(i) {
+  shotIdx = (i + shotImgs.length) % shotImgs.length;
+  var img = shotImgs[shotIdx];
+  var lbImg = lightbox.querySelector('img');
+  lbImg.src = img.src; lbImg.alt = img.alt;
+  var cap = img.closest('figure') ? img.closest('figure').querySelector('figcaption') : null;
+  document.getElementById('lb-cap').textContent = cap ? cap.textContent : img.alt;
+  lightbox.classList.add('show');
+}
+shotImgs.forEach(function(img, i) { img.onclick = function() { showShot(i); }; });
+document.getElementById('lb-prev').addEventListener('click', function(e) { e.stopPropagation(); showShot(shotIdx - 1); });
+document.getElementById('lb-next').addEventListener('click', function(e) { e.stopPropagation(); showShot(shotIdx + 1); });
+document.addEventListener('keydown', function(e) {
+  if (!lightbox.classList.contains('show')) return;
+  if (e.key === 'ArrowLeft') showShot(shotIdx - 1);
+  if (e.key === 'ArrowRight') showShot(shotIdx + 1);
 });
+
+// ── 活起來升級 ──
+var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Hero 視差（極光跟著滑鼠緩移）
+var hero = document.querySelector('.hero');
+if (hero && !reducedMotion) {
+  hero.addEventListener('pointermove', function(e) {
+    var r = hero.getBoundingClientRect();
+    hero.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5).toFixed(3));
+    hero.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5).toFixed(3));
+  });
+}
+
+// 數字滾動
+function countUp(el) {
+  var target = parseInt(el.getAttribute('data-count'), 10);
+  var suffix = el.textContent.replace(/^\d+/, '');
+  if (reducedMotion || !target) { el.textContent = target + suffix; return; }
+  var t0 = null;
+  function tick(ts) {
+    if (!t0) t0 = ts;
+    var p = Math.min((ts - t0) / 900, 1);
+    el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))) + suffix;
+    if (p < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+document.querySelectorAll('[data-count]').forEach(countUp);
+
+// 捲動進場
+var revealEls = document.querySelectorAll('section:not(.hero) .container > *, .feature-card, .path-card, .pattern-card, .principle-card, .req-card, .faq-item, .screenshot, .download-box');
+if ('IntersectionObserver' in window && !reducedMotion) {
+  revealEls.forEach(function(el, i) { el.classList.add('reveal'); });
+  var revealIO = new IntersectionObserver(function(entries) {
+    entries.forEach(function(en) {
+      if (!en.isIntersecting) return;
+      var sibs = Array.prototype.slice.call(en.target.parentNode.children);
+      en.target.style.animationDelay = (Math.min(sibs.indexOf(en.target), 5) * 70) + 'ms';
+      en.target.classList.add('in');
+      revealIO.unobserve(en.target);
+    });
+  }, { threshold: .12 });
+  revealEls.forEach(function(el) { revealIO.observe(el); });
+}
+
+// 卡片聚光燈
+document.addEventListener('pointermove', function(e) {
+  var card = e.target.closest ? e.target.closest('.feature-card,.path-card,.pattern-card,.principle-card,.req-card') : null;
+  if (!card) return;
+  var r = card.getBoundingClientRect();
+  card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+  card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+}, { passive: true });
+
+// 捲動：進度條 + nav 陰影 + 回到頂部（rAF 節流）
+var progressBar = document.getElementById('scroll-progress');
+var backTop = document.getElementById('back-top');
+var navEl = document.querySelector('nav');
+var ticking = false;
+function onScroll() {
+  var max = document.documentElement.scrollHeight - window.innerHeight;
+  progressBar.style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + '%';
+  navEl.classList.toggle('scrolled', window.scrollY > 10);
+  backTop.classList.toggle('show', window.scrollY > 600);
+  ticking = false;
+}
+window.addEventListener('scroll', function() {
+  if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
+}, { passive: true });
+onScroll();
+backTop.addEventListener('click', function() { window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); });
+
+// Scrollspy：目前在哪一段
+var spyLinks = {};
+document.querySelectorAll('nav ul li a[href^="#"]').forEach(function(a) { spyLinks[a.getAttribute('href').slice(1)] = a; });
+if ('IntersectionObserver' in window) {
+  var spyIO = new IntersectionObserver(function(entries) {
+    entries.forEach(function(en) {
+      if (!en.isIntersecting) return;
+      Object.keys(spyLinks).forEach(function(k) { spyLinks[k].classList.toggle('active', k === en.target.id); });
+    });
+  }, { rootMargin: '-35% 0px -55% 0px' });
+  Object.keys(spyLinks).forEach(function(id) { var s = document.getElementById(id); if (s) spyIO.observe(s); });
+}
+
+// ── 互動示範 ──
+var demoStage = document.getElementById('demo-stage');
+var demoLog = document.getElementById('demo-log');
+var demoStatus = document.getElementById('demo-status');
+var demoBbox = document.getElementById('demo-bbox');
+var demoCursor = document.getElementById('demo-cursor');
+var demoRipple = document.getElementById('demo-ripple');
+var demoModal = document.getElementById('mock-modal');
+var demoKey = 'start';
+var demoToken = 0;
+var DEMO = {
+  start:     { el: 'mock-start',     word: '開始任務', conf: '0.98' },
+  reward:    { el: 'mock-reward',    word: '領取獎勵', conf: '0.96' },
+  reconnect: { el: 'mock-reconnect', word: '重新連接', conf: '0.99', modal: true, detectWord: '連線中斷' }
+};
+function sleep(ms, token) { return new Promise(function(res) { setTimeout(function() { res(token === demoToken); }, ms); }); }
+function demoAddLog(html, cls) {
+  var d = document.createElement('div');
+  d.className = 'li' + (cls ? ' ' + cls : '');
+  d.innerHTML = html;
+  demoLog.appendChild(d);
+  demoLog.scrollTop = demoLog.scrollHeight;
+}
+function runDemo() {
+  var cfg = DEMO[demoKey];
+  var token = ++demoToken;
+  var target = document.getElementById(cfg.el);
+  demoBbox.classList.remove('show');
+  demoModal.classList.toggle('show', !!cfg.modal);
+  demoLog.querySelectorAll('.li:not(.dim)').forEach(function(n) { n.remove(); });
+  demoCursor.style.left = '18%'; demoCursor.style.top = '78%';
+  demoStatus.textContent = '掃描畫面中，尋找「' + (cfg.detectWord || cfg.word) + '」…';
+  function finish() {
+    demoAddLog('[完成] <span class="ok">規則完成，跳下一條</span>', 'ok');
+    demoStatus.textContent = '示範完成：偵測到「' + cfg.word + '」（信心 ' + cfg.conf + '）並已點擊。真正的工具也是這樣運作，只是偵測的是你的遊戲畫面。';
+    document.getElementById('demo-play').textContent = '↻ 再播一次';
+  }
+  function placeBbox() {
+    var sr = demoStage.getBoundingClientRect(), tr = target.getBoundingClientRect();
+    demoBbox.style.left = (tr.left - sr.left - 5) + 'px';
+    demoBbox.style.top = (tr.top - sr.top - 5) + 'px';
+    demoBbox.style.width = (tr.width + 10) + 'px';
+    demoBbox.style.height = (tr.height + 10) + 'px';
+    document.getElementById('demo-bbox-label').textContent = cfg.word + ' · ' + cfg.conf;
+    demoBbox.classList.add('show');
+    return { x: tr.left - sr.left + tr.width / 2, y: tr.top - sr.top + tr.height / 2 };
+  }
+  if (reducedMotion) {
+    placeBbox();
+    demoAddLog('[OCR] ✓「' + (cfg.detectWord || cfg.word) + '」信心 ' + cfg.conf);
+    demoAddLog('[動作] click「' + cfg.word + '」@文字中心', 'act');
+    finish();
+    return;
+  }
+  (async function() {
+    demoStage.classList.add('scanning');
+    if (!await sleep(1200, token)) return;
+    demoStage.classList.remove('scanning');
+    demoAddLog('[OCR] ✓ 偵測到「' + (cfg.detectWord || cfg.word) + '」信心 ' + cfg.conf);
+    var c = placeBbox();
+    if (!await sleep(450, token)) return;
+    demoCursor.style.left = c.x + 'px'; demoCursor.style.top = c.y + 'px';
+    if (!await sleep(620, token)) return;
+    demoRipple.style.left = c.x + 'px'; demoRipple.style.top = c.y + 'px';
+    demoRipple.classList.remove('go'); void demoRipple.offsetWidth; demoRipple.classList.add('go');
+    target.classList.add('pressed');
+    demoAddLog('[動作] click「' + cfg.word + '」@文字中心', 'act');
+    if (!await sleep(420, token)) return;
+    target.classList.remove('pressed');
+    if (cfg.modal) { demoModal.classList.remove('show'); demoBbox.classList.remove('show'); }
+    finish();
+  })();
+}
+document.querySelectorAll('.demo-chip').forEach(function(chip) {
+  chip.addEventListener('click', function() {
+    document.querySelectorAll('.demo-chip').forEach(function(n) { n.classList.toggle('active', n === chip); });
+    demoKey = chip.getAttribute('data-demo');
+    runDemo();
+  });
+});
+document.getElementById('demo-play').addEventListener('click', runDemo);
+if ('IntersectionObserver' in window && !reducedMotion) {
+  var demoIO = new IntersectionObserver(function(entries) {
+    entries.forEach(function(en) {
+      if (en.isIntersecting) { runDemo(); demoIO.disconnect(); }
+    });
+  }, { threshold: .35 });
+  demoIO.observe(document.getElementById('demo'));
+}
 </script>
 </body>
 </html>

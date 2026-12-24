@@ -84,11 +84,72 @@
   #lightbox { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,.88); z-index: 999; cursor: zoom-out; justify-content: center; align-items: center; }
   #lightbox img { max-width: 92%; max-height: 92%; border-radius: 6px; box-shadow: 0 0 40px rgba(0,0,0,.6); }
   #lightbox.show { display: flex; }
+
+  /* ── 活起來升級（與首頁一致） ── */
+  #scroll-progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 1000;
+    background: linear-gradient(90deg, #238636, #58a6ff, #d29922); transition: width .1s linear; }
+  .topbar { position: sticky; top: 0; z-index: 100; display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap;
+    padding: 10px 0; background: rgba(13,17,23,.92); backdrop-filter: blur(12px); border-bottom: 1px solid #30363d; transition: box-shadow .25s; }
+  .topbar.scrolled { box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  .topbar .brand { font-weight: 700; color: #e6edf3; } .topbar .brand span { color: #3fb950; }
+  .topbar nav a { color: #8b949e; font-size: .85em; margin-left: 12px; } .topbar nav a:hover { color: #3fb950; text-decoration: none; }
+  .topbar nav a.active { color: #3fb950; }
+  .hero-band { position: relative; overflow: hidden; border: 1px solid #30363d; border-radius: 14px; padding: 28px 24px 20px; margin-top: 18px;
+    background: linear-gradient(135deg, #0d1117 0%, #161b22 40%, #1a2332 100%); }
+  .hero-band::before { content: ''; position: absolute; inset: -20%;
+    background: radial-gradient(circle at 20% 30%, rgba(210,153,34,.25), transparent 45%), radial-gradient(circle at 80% 20%, rgba(31,111,235,.30), transparent 45%), radial-gradient(circle at 60% 90%, rgba(46,160,67,.22), transparent 45%);
+    animation: aurora2 12s ease-in-out infinite alternate; }
+  .hero-band > * { position: relative; z-index: 1; }
+  .hero-band h1 { border-bottom: none; margin-top: 0; }
+  @keyframes aurora2 { from { opacity: .7; } to { opacity: 1; scale: 1.06; } }
+  @keyframes rise2 { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  .badge { animation: bob 2.6s ease-in-out infinite; }
+  .badge:nth-of-type(2) { animation-delay: .3s; } .badge:nth-of-type(3) { animation-delay: .6s; } .badge:nth-of-type(4) { animation-delay: .9s; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  .hero-band h1, .hero-band p { animation: rise2 .7s ease backwards; }
+  .hero-band p:nth-of-type(2) { animation-delay: .12s; } .hero-band p:nth-of-type(3) { animation-delay: .2s; }
+  .reveal { opacity: 0; } .reveal.in { opacity: 1; animation: rise2 .65s ease backwards; }
+  .dl-card, .group-card, .cta { position: relative; overflow: hidden; transition: transform .2s, border-color .2s, box-shadow .2s; }
+  .dl-card::before, .group-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .25s;
+    background: radial-gradient(300px circle at var(--mx,50%) var(--my,50%), rgba(88,166,255,.14), transparent 65%); }
+  .dl-card:hover::before, .group-card:hover::before { opacity: 1; }
+  .dl-card:hover, .group-card:hover { transform: translateY(-4px); border-color: #58a6ff; box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+  .dl-btn, .cta a { transition: transform .2s, background .2s; }
+  .dl-btn:hover, .cta a:hover { transform: translateY(-2px); text-decoration: none; }
+  img.screenshot { transition: transform .25s, border-color .25s, box-shadow .25s; }
+  img.screenshot:hover { transform: scale(1.008); border-color: #58a6ff; box-shadow: 0 10px 36px rgba(0,0,0,.5); }
+  #import ol li { cursor: pointer; border-radius: 6px; padding: 2px 8px; margin-left: -8px; transition: background .2s, color .2s; }
+  #import ol li:hover { background: #161b22; }
+  #import ol li.done { color: #8b949e; }
+  #import ol li.done strong { text-decoration: line-through; text-decoration-color: #3fb950; }
+  #import ol li .check { display: inline-block; width: 1.3em; color: #3fb950; font-weight: 700; }
+  #import-progress { font-size: .9em; color: #8b949e; }
+  #import-progress b { color: #3fb950; }
+  #back-top { position: fixed; right: 18px; bottom: 18px; z-index: 900; width: 46px; height: 46px; border-radius: 50%;
+    border: 1px solid #30363d; background: #161b22; color: #3fb950; font-size: 1.2rem; cursor: pointer;
+    opacity: 0; pointer-events: none; transform: translateY(8px); transition: all .25s; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  #back-top.show { opacity: 1; pointer-events: auto; transform: none; }
+  #back-top:hover { background: #238636; color: #fff; border-color: #238636; }
+  #lightbox { flex-direction: column; gap: .6rem; }
+  #lb-cap { color: #e6edf3; font-size: .9rem; text-align: center; max-width: 86%; }
+  .lb-btn { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; font-size: 1.4rem;
+    border: 1px solid rgba(255,255,255,.35); background: rgba(22,27,34,.8); color: #fff; cursor: pointer; transition: all .2s; }
+  .lb-btn:hover { background: #238636; border-color: #238636; }
+  #lb-prev { left: 14px; } #lb-next { right: 14px; }
 </style>
 </head>
 <body>
 
-<header>
+<div id="scroll-progress" aria-hidden="true"></div>
+
+<div class="topbar" id="topbar">
+  <a class="brand" href="index.html" style="text-decoration:none;">OCR <span>Trigger</span> Clicker</a>
+  <nav aria-label="頁面章節">
+    <a href="#download">下載</a><a href="#import">匯入</a><a href="#daily">每日任務</a><a href="#racing">跑馬</a><a href="#faq">FAQ</a><a href="index.html">← 首頁</a>
+  </nav>
+</div>
+
+<header class="hero-band">
   <h1>星之救援者 StarSavior 自動化腳本</h1>
   <p>
     <span class="badge green">每日任務</span>
@@ -139,6 +200,7 @@
 
 <section id="import">
   <h2>如何匯入</h2>
+  <p id="import-progress">照順序做，點一下打勾：<b>0 / 5</b></p>
   <ol>
     <li><strong>下載工具</strong>：從 <a href="https://github.com/Sid-1996/ocr-trigger-clicker/releases" rel="noopener noreferrer">GitHub Releases</a> 下載 <code>OCRTriggerClicker-win-Setup.exe</code>，執行安裝後啟動工具（之後新版本會自動更新）。</li>
     <li><strong>匯入任務</strong>：點擊左上方工具列 → 「匯入任務」 → 選取剛才下載的 JSON 檔案。</li>
@@ -207,18 +269,111 @@
   <p>作者: Sid &nbsp;|&nbsp; <a href="https://github.com/Sid-1996/ocr-trigger-clicker">GitHub 專案</a> &nbsp;|&nbsp; 以 AGPLv3 授權釋出</p>
 </footer>
 
-<div id="lightbox" role="dialog" aria-modal="true" aria-label="放大檢視截圖" onclick="this.classList.remove('show')"><img src="" alt=""></div>
+<button id="back-top" type="button" aria-label="回到最上方">↑</button>
+
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="放大檢視截圖" onclick="this.classList.remove('show')">
+  <button class="lb-btn" id="lb-prev" type="button" aria-label="上一張">‹</button>
+  <img src="" alt="">
+  <button class="lb-btn" id="lb-next" type="button" aria-label="下一張">›</button>
+  <div id="lb-cap"></div>
+</div>
 <script>
-document.querySelectorAll('.screenshot').forEach(function(img) {
-  img.onclick = function() {
-    var lb = document.getElementById('lightbox');
-    lb.querySelector('img').src = this.src;
-    lb.classList.add('show');
-  };
-});
+// ── 活起來升級（與首頁一致） ──
+var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var lightbox = document.getElementById('lightbox');
+
+// 燈箱：可左右切換 + 方向鍵
+var shotImgs = Array.prototype.slice.call(document.querySelectorAll('.screenshot'));
+var shotIdx = 0;
+function showShot(i) {
+  shotIdx = (i + shotImgs.length) % shotImgs.length;
+  var img = shotImgs[shotIdx];
+  var lbImg = lightbox.querySelector('img');
+  lbImg.src = img.src; lbImg.alt = img.alt;
+  var cap = img.closest('figure') ? img.closest('figure').querySelector('figcaption') : null;
+  document.getElementById('lb-cap').textContent = cap ? cap.textContent : img.alt;
+  lightbox.classList.add('show');
+}
+shotImgs.forEach(function(img, i) { img.onclick = function() { showShot(i); }; });
+document.getElementById('lb-prev').addEventListener('click', function(e) { e.stopPropagation(); showShot(shotIdx - 1); });
+document.getElementById('lb-next').addEventListener('click', function(e) { e.stopPropagation(); showShot(shotIdx + 1); });
 document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') document.getElementById('lightbox').classList.remove('show');
+  if (e.key === 'Escape') lightbox.classList.remove('show');
+  if (!lightbox.classList.contains('show')) return;
+  if (e.key === 'ArrowLeft') showShot(shotIdx - 1);
+  if (e.key === 'ArrowRight') showShot(shotIdx + 1);
 });
+
+// 捲動進場
+var revealEls = document.querySelectorAll('.cta, section, .dl-card, .group-card, img.screenshot, footer');
+if ('IntersectionObserver' in window && !reducedMotion) {
+  revealEls.forEach(function(el) { el.classList.add('reveal'); });
+  var revealIO = new IntersectionObserver(function(entries) {
+    entries.forEach(function(en) {
+      if (!en.isIntersecting) return;
+      en.target.classList.add('in');
+      revealIO.unobserve(en.target);
+    });
+  }, { threshold: .1 });
+  revealEls.forEach(function(el) { revealIO.observe(el); });
+}
+
+// 卡片聚光燈
+document.addEventListener('pointermove', function(e) {
+  var card = e.target.closest ? e.target.closest('.dl-card,.group-card') : null;
+  if (!card) return;
+  var r = card.getBoundingClientRect();
+  card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+  card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+}, { passive: true });
+
+// 匯入清單：點一下打勾
+var importItems = document.querySelectorAll('#import ol li');
+var importProgress = document.querySelector('#import-progress b');
+importItems.forEach(function(li) {
+  var check = document.createElement('span');
+  check.className = 'check'; check.textContent = '☐';
+  li.insertBefore(check, li.firstChild);
+  li.title = '點一下標記完成';
+  li.addEventListener('click', function() {
+    li.classList.toggle('done');
+    check.textContent = li.classList.contains('done') ? '☑' : '☐';
+    var done = document.querySelectorAll('#import ol li.done').length;
+    importProgress.textContent = done + ' / ' + importItems.length;
+    if (done === importItems.length) importProgress.parentNode.innerHTML = '全部完成！<b>回到遊戲主頁，按啟動就可以跑了。</b>';
+  });
+});
+
+// 捲動：進度條 + 頂欄陰影 + 回到頂部
+var progressBar = document.getElementById('scroll-progress');
+var backTop = document.getElementById('back-top');
+var topbar = document.getElementById('topbar');
+var ticking = false;
+function onScroll() {
+  var max = document.documentElement.scrollHeight - window.innerHeight;
+  progressBar.style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + '%';
+  topbar.classList.toggle('scrolled', window.scrollY > 10);
+  backTop.classList.toggle('show', window.scrollY > 600);
+  ticking = false;
+}
+window.addEventListener('scroll', function() {
+  if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
+}, { passive: true });
+onScroll();
+backTop.addEventListener('click', function() { window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); });
+
+// Scrollspy
+var spyLinks = {};
+document.querySelectorAll('.topbar nav a[href^="#"]').forEach(function(a) { spyLinks[a.getAttribute('href').slice(1)] = a; });
+if ('IntersectionObserver' in window) {
+  var spyIO = new IntersectionObserver(function(entries) {
+    entries.forEach(function(en) {
+      if (!en.isIntersecting) return;
+      Object.keys(spyLinks).forEach(function(k) { spyLinks[k].classList.toggle('active', k === en.target.id); });
+    });
+  }, { rootMargin: '-35% 0px -55% 0px' });
+  Object.keys(spyLinks).forEach(function(id) { var s = document.getElementById(id); if (s) spyIO.observe(s); });
+}
 </script>
 </body>
 </html>
