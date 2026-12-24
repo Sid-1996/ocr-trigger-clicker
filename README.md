@@ -31,15 +31,22 @@
 ## 預覽
 
 <p align="center">
-  <img src="docs/images/OCR診斷示範.png" alt="OCR 診斷面板" width="880"><br>
-  <em>OCR 診斷 — 即時辨識畫面文字，選取目標後一鍵建立規則</em>
+  <img src="https://sid-1996.github.io/ocr-trigger-clicker/images/readme-ocr-demo.svg" alt="運作示範動畫：掃描遊戲畫面、偵測到「領取獎勵」、自動點擊，執行日誌同步顯示" width="880"><br>
+  <em>運作示範（動畫）：掃描 → 偵測文字 → 自動點擊 — <a href="https://sid-1996.github.io/ocr-trigger-clicker/#demo">網站上有可互動的示範可以自己選目標</a></em>
 </p>
 
 <br>
 
 <p align="center">
-  <img src="docs/images/工具介面示範.png" alt="v0.4.8 工具主介面與數字加總步驟選單" width="880"><br>
-  <em>新增步驟選單包含數字加總、數值比較與圖片比對</em>
+  <img src="docs/images/readme-color-mask.gif" alt="圖片比對顏色範圍遮罩動畫：忽略背景色，只比對前景色" width="760"><br>
+  <em>圖片比對＋顏色範圍遮罩：忽略背景色（或只保留指定前景色）來找按鈕</em>
+</p>
+
+<br>
+
+<p align="center">
+  <img src="docs/images/OCR診斷示範.png" alt="OCR 診斷面板" width="880"><br>
+  <em>OCR 診斷 — 即時辨識畫面文字，選取目標後一鍵建立規則</em>
 </p>
 
 <br>

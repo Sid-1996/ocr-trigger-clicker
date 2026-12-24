@@ -31,15 +31,22 @@
 ## Preview
 
 <p align="center">
-  <img src="docs/images/OCR診斷示範.png" alt="OCR Diagnostic Panel" width="880"><br>
-  <em>OCR diagnostic — real-time text recognition; pick a target, one click to create its rule</em>
+  <img src="https://sid-1996.github.io/ocr-trigger-clicker/images/readme-ocr-demo.svg" alt="Animation demo: scanning the game screen, detecting 'Claim Reward', and clicking it automatically, with the execution log updating alongside" width="880"><br>
+  <em>How it works (animation): scan → detect text → auto-click — <a href="https://sid-1996.github.io/ocr-trigger-clicker/#demo">try the interactive demo on the website and pick your own target</a></em>
 </p>
 
 <br>
 
 <p align="center">
-  <img src="docs/images/工具介面示範.png" alt="OCR Trigger Clicker v0.4.8 interface with the number sum step menu" width="880"><br>
-  <em>Chinese UI: the step menu includes number sum, numeric comparison, and image matching</em>
+  <img src="docs/images/readme-color-mask.gif" alt="Image matching with color range mask animation: ignoring the background color, matching only the foreground color" width="760"><br>
+  <em>Image matching + color range mask: ignore the background (or keep only a foreground color) to find buttons</em>
+</p>
+
+<br>
+
+<p align="center">
+  <img src="docs/images/OCR診斷示範.png" alt="OCR Diagnostic Panel" width="880"><br>
+  <em>OCR diagnostic — real-time text recognition; pick a target, one click to create its rule</em>
 </p>
 
 <br>
