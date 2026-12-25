@@ -57,6 +57,8 @@ class ConfigStore:
         "notify_resource_warn": True,
         "ask_group_selection": True,
         "observation_shadow_enabled": False,
+        "hotkey_start_stop": "F8",
+        "hotkey_record": "F9",
     }
 
     def __init__(self, path: str = ""):

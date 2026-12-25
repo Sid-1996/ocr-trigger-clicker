@@ -1339,6 +1339,20 @@ class SettingsDialog(QDialog):
         self._language.setToolTip(T("settings.language.tooltip"))
         form.addRow(T("settings.language"), self._language)
 
+        self._hotkey_start = QComboBox()
+        self._hotkey_record = QComboBox()
+        for _hk_combo, _hk_key, _hk_tip in (
+            (self._hotkey_start, "hotkey_start_stop", "settings.hotkey_start_stop.tooltip"),
+            (self._hotkey_record, "hotkey_record", "settings.hotkey_record.tooltip"),
+        ):
+            for _i in range(1, 13):
+                _hk_combo.addItem(f"F{_i}", f"F{_i}")
+            _hk_idx = _hk_combo.findData(self._ctrl.get_setting(win, _hk_key, "F8"))
+            _hk_combo.setCurrentIndex(max(0, _hk_idx))
+            _hk_combo.setToolTip(T(_hk_tip))
+        form.addRow(T("settings.hotkey_start_stop"), self._hotkey_start)
+        form.addRow(T("settings.hotkey_record"), self._hotkey_record)
+
         self._match_mode = QComboBox()
         self._match_mode.addItem(T("combo.contains"), "contains")
         self._match_mode.addItem(T("combo.exact"), "exact")
@@ -1389,7 +1403,12 @@ class SettingsDialog(QDialog):
 
         self._ask_group = QCheckBox(T("settings.ask_group_selection"))
         self._ask_group.setChecked(self._ctrl.get_setting(win, "ask_group_selection", True))
-        self._ask_group.setToolTip(T("settings.ask_group_selection.tooltip"))
+        self._ask_group.setToolTip(
+            T(
+                "settings.ask_group_selection.tooltip",
+                hotkey=getattr(win, "_hotkey_start_name", "F8"),
+            )
+        )
         form.addRow("", self._ask_group)
 
         self._auto_expand = QCheckBox(T("settings.auto_expand_advanced"))
@@ -1594,6 +1613,8 @@ class SettingsDialog(QDialog):
                 "default_template_threshold": self._template_th.value(),
                 "default_color_tolerance": self._color_tol.value(),
                 "language": new_lang,
+                "hotkey_start_stop": self._hotkey_start.currentData(),
+                "hotkey_record": self._hotkey_record.currentData(),
             }
         )
         config_path = str(getattr(self._win, "_config_path", ""))
@@ -1660,6 +1681,16 @@ class SettingsDialog(QDialog):
                     T("notif.settings_save_failed", path=config_path),
                 )
             return
+        if (old_config.get("hotkey_start_stop"), old_config.get("hotkey_record")) != (
+            config.get("hotkey_start_stop"),
+            config.get("hotkey_record"),
+        ):
+            _apply_hk = getattr(self._win, "_apply_hotkeys", None)
+            if callable(_apply_hk):
+                try:
+                    _apply_hk()
+                except Exception:
+                    logging.getLogger("gui_main").exception("hotkey re-register failed")
         if bool(old_power_save) != self._power_save.isChecked():
             # 節電模式變更：即時重置 OCR 引擎，下一個任務依新設定進入引擎（延遲載入）
             from _loader import load_sibling
@@ -1771,6 +1802,18 @@ class MainWindow(QMainWindow):
             self._rule_config_ctrl = RuleConfigController()
             self._test_ctrl = TestRunController(self, _of_summary, _resolve_rule_name)
             self._applying_task_window = False
+            # 熱鍵名先解析好，讓 _setup_ui 的按鈕標籤（[{hotkey}]）一開始就正確。
+            self._hotkey_start_name = "F8"
+            self._hotkey_record_name = "F9"
+            try:
+                _hk_cfg = self._load_config() or {}
+                _resolved_hk = _hk_mod.resolve_hotkeys(
+                    _hk_cfg.get("hotkey_start_stop"), _hk_cfg.get("hotkey_record")
+                )
+                self._hotkey_start_name = _resolved_hk[1][0]
+                self._hotkey_record_name = _resolved_hk[2][0]
+            except Exception:
+                pass
             self._setup_ui()
             self._debug_panel = OcrDebugPanel("", self)
             self._debug_panel.bg_inject_fail.connect(self._on_debug_bg_fail)
@@ -1812,12 +1855,41 @@ class MainWindow(QMainWindow):
         self._tray.show()
 
         # ── Global hotkeys ──
-        hk_results = _hk_register(int(self.winId()))
-        # 註冊失敗（熱鍵被其他程式占用）不可沉默：使用者按 F8 沒反應會誤以為工具壞了
-        hk_names = {1: "F8", 2: "F9"}
-        for hid, ok in hk_results.items():
+        self._apply_hotkeys()
+
+    def _apply_hotkeys(self):
+        """依 config 重新解析並註冊全域熱鍵；註冊失敗不可沉默（使用者按了沒反應會誤以為工具壞了）。"""
+        cfg = {}
+        try:
+            cfg = self._load_config() or {}
+        except Exception:
+            cfg = {}
+        resolved = _hk_mod.resolve_hotkeys(cfg.get("hotkey_start_stop"), cfg.get("hotkey_record"))
+        self._hotkey_start_name = resolved[1][0]
+        self._hotkey_record_name = resolved[2][0]
+        _hk_unregister(int(self.winId()))
+        results = _hk_register(int(self.winId()), resolved)
+        for hid, ok in results.items():
             if not ok:
-                self._notif_stack.push(T("hotkey.taken", key=hk_names.get(hid, str(hid))))
+                self._notif_stack.push(T("hotkey.taken", key=resolved[hid][0]))
+        self._refresh_hotkey_labels()
+        return resolved
+
+    def _refresh_hotkey_labels(self):
+        hk = getattr(self, "_hotkey_start_name", "F8")
+        btn = getattr(self, "_btn_toggle", None)
+        if btn is not None:
+            if self._loop is not None and self._loop.is_running:
+                if self._loop.is_paused:
+                    btn.setText(T("main.continue", hotkey=hk))
+                else:
+                    btn.setText(T("main.stop", hotkey=hk))
+            else:
+                btn.setText(T("main.start", hotkey=hk))
+        rbtn = getattr(self, "_record_btn", None)
+        recorder = getattr(self, "_recorder", None)
+        if rbtn is not None and not (recorder is not None and recorder.is_recording):
+            rbtn.setText(T("record.start", hotkey=getattr(self, "_hotkey_record_name", "F9")))
 
     def _load_config(self) -> dict:
         return self._rule_config_ctrl.load_config(self)
@@ -2089,13 +2161,13 @@ class MainWindow(QMainWindow):
         toolbar.addWidget(self._task_menu_btn)
 
         # -- Action section --
-        self._btn_toggle = QPushButton(T("step_form.start_btn"))
+        self._btn_toggle = QPushButton(T("step_form.start_btn", hotkey=self._hotkey_start_name))
         self._btn_toggle.setMinimumWidth(80)
         self._btn_toggle.setToolTip(T("tooltip.toggle"))
         self._debug_btn = QPushButton(T("main.ocr_debug"))
         self._debug_btn.setToolTip(T("tooltip.debug"))
-        self._record_btn = QPushButton(T("record.start"))
-        self._record_btn.setToolTip(T("record.tooltip"))
+        self._record_btn = QPushButton(T("record.start", hotkey=self._hotkey_record_name))
+        self._record_btn.setToolTip(T("record.tooltip", hotkey=self._hotkey_record_name))
         toolbar.addWidget(self._btn_toggle)
         toolbar.addWidget(self._debug_btn)
         toolbar.addWidget(self._record_btn)
@@ -2219,7 +2291,7 @@ class MainWindow(QMainWindow):
             + T("guide.step2")
             + T("guide.step3")
             + T("guide.step4")
-            + T("guide.step5")
+            + T("guide.step5", hotkey=self._hotkey_start_name)
             + T("step_form.detect_hint")
             + "▸ "
             + T("guide.advanced")
@@ -2981,7 +3053,7 @@ class MainWindow(QMainWindow):
         if rec is None:
             return
         rec.stop()
-        self._record_btn.setText(T("record.start"))
+        self._record_btn.setText(T("record.start", hotkey=self._hotkey_record_name))
         self._record_btn.setStyleSheet("")
         # 與開始時 activate_window(title) 對稱：停止後把工具視窗帶回前景
         self._restore_window()
@@ -3031,7 +3103,7 @@ class MainWindow(QMainWindow):
         self._status_bar.showMessage(T("record.count", n=n))
 
     def _on_record_error(self, msg: str):
-        self._record_btn.setText(T("record.start"))
+        self._record_btn.setText(T("record.start", hotkey=self._hotkey_record_name))
         self._record_btn.setStyleSheet("")
         QMessageBox.warning(self, T("dialog.warning"), msg)
 
@@ -5376,7 +5448,7 @@ class MainWindow(QMainWindow):
         elif self._loop is not None and self._loop.is_running:
             if self._loop.is_paused:
                 self._loop.resume()
-                self._btn_toggle.setText(T("main.stop"))
+                self._btn_toggle.setText(T("main.stop", hotkey=self._hotkey_start_name))
             else:
                 self._stop_loop()
         else:
@@ -5566,7 +5638,7 @@ class MainWindow(QMainWindow):
                     task_path,
                     self._rule_config_ctrl.get_setting(self, "interaction_mode", "pynput"),
                 )
-            self._btn_toggle.setText(T("main.stop"))
+            self._btn_toggle.setText(T("main.stop", hotkey=self._hotkey_start_name))
             self._update_edit_enabled(False)
             self._status_bar.showMessage(
                 T("status.detecting", title=self._window_combo.currentText())
@@ -5588,7 +5660,7 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(
                 self, T("dialog.init_failed"), T("dialog.loop_start_failed", error=error_msg)
             )
-            self._btn_toggle.setText(T("main.start"))
+            self._btn_toggle.setText(T("main.start", hotkey=self._hotkey_start_name))
             self._status_bar.showMessage(T("status.init_error", error_msg=error_msg))
 
     def _stop_loop(self):
@@ -5603,7 +5675,7 @@ class MainWindow(QMainWindow):
             self._loop.stop()
             self._loop = None
         self._window_lost = False
-        self._btn_toggle.setText(T("main.start"))
+        self._btn_toggle.setText(T("main.start", hotkey=self._hotkey_start_name))
         self._update_edit_enabled(True)
         self._status_bar.showMessage(T("status.stopped"))
         self._update_rule_status()
@@ -5921,7 +5993,7 @@ class MainWindow(QMainWindow):
     # === Thread-safe callbacks ===
     def _on_window_lost_from_thread(self):
         self._window_lost = True
-        self._btn_toggle.setText(T("main.continue"))
+        self._btn_toggle.setText(T("main.continue", hotkey=self._hotkey_start_name))
         # 兩段式引導（上）：遺失當下明確告知下一步——重啟遊戲；恢復時另有通知。
         # 已知行為：輪詢期間手動暫停再恢復可能重複推送，低頻可接受
         self._notif_stack.push(T("main.window_lost_guidance"))
@@ -5931,7 +6003,7 @@ class MainWindow(QMainWindow):
         否則使用者按「繼續」會經 _window_lost 分支誤停剛恢復的循環。"""
         self._window_lost = False
         if self._loop is not None and self._loop.is_running:
-            self._btn_toggle.setText(T("main.stop"))
+            self._btn_toggle.setText(T("main.stop", hotkey=self._hotkey_start_name))
         self._notif_stack.push(T("main.window_recovered"))
 
     # === OCR Health ===

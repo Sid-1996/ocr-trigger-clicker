@@ -216,6 +216,8 @@ def _settings_dialog(
         _template_th=_Value(0.9),
         _color_tol=_Value(12),
         _language=_Value(new_lang),
+        _hotkey_start=_Value("F8"),
+        _hotkey_record=_Value("F9"),
         accept=lambda: accepted.append(True),
     )
     fake._block_save = lambda: _gui.SettingsDialog._block_save(fake)

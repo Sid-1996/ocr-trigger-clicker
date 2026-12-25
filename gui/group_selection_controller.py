@@ -94,7 +94,9 @@ class GroupSelectionController:
 
         # 不再詢問：勾選後從此 F8 / 開始按鈕啟動不再彈群組確認窗，直接執行全部啟用群組。
         dont_ask_cb = QCheckBox(T("dialog.group_dont_ask"))
-        dont_ask_cb.setToolTip(T("dialog.group_dont_ask.tooltip"))
+        dont_ask_cb.setToolTip(
+            T("dialog.group_dont_ask.tooltip", hotkey=getattr(win, "_hotkey_start_name", "F8"))
+        )
         layout.addWidget(dont_ask_cb)
 
         # 便利按鈕：一鍵切換互動方法並執行（前景 ↔ 後台）
