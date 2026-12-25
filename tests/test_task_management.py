@@ -940,3 +940,15 @@ def test_import_atomic_write_failures(tmp_tasks_dir, tmp_path, monkeypatch):
     assert json.loads((tmp_tasks_dir / "atomic_1.json").read_text(encoding="utf-8"))["rules"]
     assert not list(tmp_tasks_dir.glob("*.tmp"))
     assert existing.read_text(encoding="utf-8") == "existing task"
+
+
+def test_capture_aspect_mismatch():
+    # 同比例不同解析度 → 不警告；長寬比不同 → 警告；尺寸無效 → 不警告。
+    assert _tm.capture_aspect_mismatch([1920, 1080], [1600, 900]) is False
+    assert _tm.capture_aspect_mismatch([1920, 1080], [1920, 1080]) is False
+    assert _tm.capture_aspect_mismatch([1920, 1080], [1024, 768]) is True
+    assert _tm.capture_aspect_mismatch([1280, 720], [2560, 1080]) is True
+    assert _tm.capture_aspect_mismatch(None, [1600, 900]) is False
+    assert _tm.capture_aspect_mismatch([1920, 1080], None) is False
+    assert _tm.capture_aspect_mismatch([0, 0], [1600, 900]) is False
+    assert _tm.capture_aspect_mismatch(["bad"], [1600, 900]) is False

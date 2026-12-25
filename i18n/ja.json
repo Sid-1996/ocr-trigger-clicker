@@ -460,6 +460,8 @@
   "format.author": "作者: {author}",
   "format.game": "ゲーム: {game}",
   "format.app_version": "元のバージョン: {version}",
+  "format.source_resolution": "元の解像度: {width}x{height}",
+  "format.resolution_mismatch": "⚠ 元の解像度 {source} は現在のウィンドウ {current} と縦横比が異なるため、インポート後に検出範囲やクリック位置がずれる場合があります",
   "format.warnings_title": "▸ 警告:",
   "format.mouse_button": "マウスボタン:",
   "format.horizontal_offset": "水平オフセット:",

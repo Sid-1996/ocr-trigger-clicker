@@ -454,6 +454,8 @@
   "format.author": "Author: {author}",
   "format.game": "Game: {game}",
   "format.app_version": "Source version: {version}",
+  "format.source_resolution": "Source resolution: {width}x{height}",
+  "format.resolution_mismatch": "⚠ Source resolution {source} has a different aspect ratio than the current window {current}; detection areas and click positions may be off after import",
   "format.warnings_title": "▸ Warnings:",
   "format.mouse_button": "Mouse Button:",
   "format.horizontal_offset": "Horizontal Offset:",

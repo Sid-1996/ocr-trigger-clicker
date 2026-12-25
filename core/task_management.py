@@ -365,6 +365,24 @@ def preview_import_task(src_path: str) -> Optional[ImportPreview]:
     )
 
 
+def capture_aspect_mismatch(capture_size, current_size) -> bool:
+    """來源 capture_size 與目前視窗尺寸長寬比是否不同（>1% 視為不同）。
+
+    尺寸缺失/無效時回 False（不警告——不知道就不要亂警告）。
+    純函式，供匯入對話框在顯示警告時呼叫。
+    """
+    try:
+        cw, ch = float(capture_size[0]), float(capture_size[1])
+        w, h = float(current_size[0]), float(current_size[1])
+    except (TypeError, ValueError, IndexError, KeyError):
+        return False
+    if min(cw, ch, w, h) <= 0:
+        return False
+    src_ratio = cw / ch
+    cur_ratio = w / h
+    return abs(src_ratio - cur_ratio) / max(src_ratio, cur_ratio) > 0.01
+
+
 def import_task(src_path: str, regenerate_uuids: bool = False) -> Optional[str]:
     preview = preview_import_task(src_path)
     if preview is None or preview.rule_count == 0:

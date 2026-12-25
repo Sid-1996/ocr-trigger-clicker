@@ -3302,6 +3302,14 @@ class MainWindow(QMainWindow):
             meta_lines.append(T("format.game", game=meta["game"]))
         if meta.get("app_version"):
             meta_lines.append(T("format.app_version", version=meta["app_version"]))
+        cs = preview.raw_data.get("capture_size") if isinstance(preview.raw_data, dict) else None
+        cs_valid = (
+            isinstance(cs, list)
+            and len(cs) == 2
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 for v in cs)
+        )
+        if cs_valid:
+            meta_lines.append(T("format.source_resolution", width=int(cs[0]), height=int(cs[1])))
         if meta_lines:
             layout.addWidget(QLabel(T("format.task_info")))
             meta_label = QLabel("\n".join(meta_lines))
@@ -3322,6 +3330,30 @@ class MainWindow(QMainWindow):
             warn_label.setWordWrap(True)
             warn_label.setStyleSheet("color: #cc8800;")
             layout.addWidget(warn_label)
+
+        if cs_valid:
+            # 匯入當下與目前選取視窗比較長寬比；尺寸查不到就不警告（不亂猜）。
+            try:
+                cur_size = get_window_client_size(self._window_combo.currentText())
+            except Exception:
+                cur_size = None
+            if cur_size:
+                try:
+                    _tm_mod = load_sibling("task_management", "core/task_management.py")
+                    mismatch = _tm_mod.capture_aspect_mismatch(cs, cur_size)
+                except Exception:
+                    mismatch = False
+                if mismatch:
+                    mismatch_label = QLabel(
+                        T(
+                            "format.resolution_mismatch",
+                            source=f"{int(cs[0])}x{int(cs[1])}",
+                            current=f"{int(cur_size[0])}x{int(cur_size[1])}",
+                        )
+                    )
+                    mismatch_label.setWordWrap(True)
+                    mismatch_label.setStyleSheet("color: #cc8800;")
+                    layout.addWidget(mismatch_label)
 
         cb = QCheckBox(T("ui.regenerate_ids"))
         cb.setChecked(False)

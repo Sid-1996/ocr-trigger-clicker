@@ -454,6 +454,8 @@
   "format.author": "作者：{author}",
   "format.game": "遊戲：{game}",
   "format.app_version": "來源版本：{version}",
+  "format.source_resolution": "來源解析度：{width}x{height}",
+  "format.resolution_mismatch": "⚠ 來源解析度 {source} 與目前視窗 {current} 長寬比不同，匯入後偵測範圍與點擊位置可能偏移",
   "format.warnings_title": "▸ 警告：",
   "format.mouse_button": "滑鼠按鈕:",
   "format.horizontal_offset": "水平偏移:",
