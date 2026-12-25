@@ -19,7 +19,8 @@ ConfigStore = _config_store.ConfigStore
 
 from gui.rule_config_controller import RuleConfigController  # noqa: E402
 
-# 抽離前的 DEFAULTS 全量清單（20 個 key）。抽離不得新增或更動任何預設 key。
+# DEFAULTS 全量清單。原始 20 個 key（抽離時不得新增/更動）+ 之後功能新增的
+# hotkey_start_stop / hotkey_record（熱鍵自訂，預設 F8/F9）。
 _EXPECTED_DEFAULT_KEYS = {
     "close_behavior",
     "show_close_confirm",
@@ -41,6 +42,8 @@ _EXPECTED_DEFAULT_KEYS = {
     "notify_resource_warn",
     "ask_group_selection",
     "observation_shadow_enabled",
+    "hotkey_start_stop",
+    "hotkey_record",
 }
 
 
