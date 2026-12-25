@@ -10,7 +10,16 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
 _I18N = _ROOT / "i18n"
-_SKIP = {"tests", "dist", ".opencode", "node_modules", "__pycache__", "build", ".pytest_cache"}
+_SKIP = {
+    "tests",
+    "dist",
+    ".opencode",
+    "node_modules",
+    "__pycache__",
+    "build",
+    ".pytest_cache",
+    ".venv",
+}
 
 
 def _load_langs() -> dict[str, dict[str, str]]:
