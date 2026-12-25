@@ -181,6 +181,8 @@ _STEP_TYPE_ICONS = {
     "sum": "🧮",
     "click": "🖱",
     "key": "⌨",
+    "type_text": "🔤",
+    "color_detect": "🎨",
     "wait": "⏱",
     "jump": "↩",
     "drag": "↗",
@@ -195,6 +197,8 @@ _STEP_TYPE_LABELS = {
     "sum": "step_form.step_sum",
     "click": "step_form.step_click",
     "key": "step_form.step_key",
+    "type_text": "step_form.step_type_text",
+    "color_detect": "step_form.step_color_detect",
     "wait": "step_form.step_wait",
     "jump": "step_form.step_jump",
     "drag": "step_form.step_drag",
@@ -214,6 +218,8 @@ _STEP_COLORS = {
     "notify": "#F1C40F",
     "scroll": "#2C3E50",
     "drag": "#E74C3C",
+    "type_text": "#CA6F1E",
+    "color_detect": "#B9770E",
 }
 
 
@@ -303,6 +309,26 @@ def _step_summary(step, rules_provider=None) -> str:
         hm = p.get("hold_ms", 0) or 0
         if hm > 0:
             parts.append(T("summary.format_hold", ms=hm))
+        ad = p.get("after_delay_ms", 0) or 0
+        if ad > 0:
+            parts.append(T("summary.format_after_delay", ms=ad))
+        return " ".join(parts)
+    if t == "color_detect":
+        color = p.get("color", "")
+        roi = p.get("roi", {})
+        zero_roi = all(roi.get(k, 0) == 0 for k in ("x", "y", "w", "h"))
+        parts = [color if color else T("summary.not_set")]
+        parts.append(T("summary.whole_window") if zero_roi else _fmt_roi(roi))
+        parts.append(T("summary.format_color_min_percent", percent=p.get("min_percent", 50)))
+        of = _of_summary(p.get("on_fail", "stop"), rules_provider)
+        if of:
+            parts.append(f"| {of}")
+        ad = p.get("after_delay_ms", 0) or 0
+        if ad > 0:
+            parts.append(T("summary.format_after_delay", ms=ad))
+        return " ".join(parts)
+    if t == "type_text":
+        parts = [T("summary.format_type_text", text=p.get("text", ""))]
         ad = p.get("after_delay_ms", 0) or 0
         if ad > 0:
             parts.append(T("summary.format_after_delay", ms=ad))
@@ -906,6 +932,20 @@ class _StepListWidget(QWidget):
                 self._rule_id,
                 step_count=len(self._steps),
             )
+        if t == "type_text":
+            return _TypeTextStepForm(
+                self,
+                step,
+                idx,
+                self._roi_callback,
+                self._capture_callback,
+                self._window_title_cb,
+                self._groups_provider,
+                self._rules_provider,
+                self._task_path_cb,
+                self._rule_id,
+                step_count=len(self._steps),
+            )
         if t == "match_image":
             return _MatchImageStepForm(
                 self,
@@ -959,6 +999,17 @@ class _StepListWidget(QWidget):
                 self._rule_id,
                 step_count=len(self._steps),
                 groups_provider=self._groups_provider,
+            )
+        if t == "color_detect":
+            return _ColorDetectStepForm(
+                self,
+                step,
+                idx,
+                self._roi_callback,
+                self._rules_provider,
+                self._rule_id,
+                groups_provider=self._groups_provider,
+                step_count=len(self._steps),
             )
         if t == "sum":
             return _SumStepForm(self, step, idx, self._roi_callback)
@@ -1108,6 +1159,8 @@ merge_rule_entries = _recorder_convert_mod.merge_rule_entries
 
 
 _step_forms_mod = load_sibling("step_forms", "gui/step_forms.py")
+_TypeTextStepForm = _step_forms_mod._TypeTextStepForm
+_ColorDetectStepForm = _step_forms_mod._ColorDetectStepForm
 _NoWheelCombo = _step_forms_mod._NoWheelCombo
 _WindowCombo = _step_forms_mod._WindowCombo
 _KeyCombo = _step_forms_mod._KeyCombo
@@ -2369,9 +2422,11 @@ class MainWindow(QMainWindow):
             ("detect", T("step.detect_label"), T("step_form.step_detect_desc")),
             ("match_image", T("step.match_image_label"), T("step_form.step_match_image_desc")),
             ("compare", T("step.compare_label"), T("step_form.step_compare_desc")),
+            ("color_detect", T("step.color_detect_label"), T("step_form.step_color_detect_desc")),
             ("sum", T("step.sum_label"), T("step_form.step_sum_desc")),
             ("click", T("step.click_label"), T("step_form.step_click_desc")),
             ("key", T("step.key_label"), T("step_form.step_key_desc")),
+            ("type_text", T("step.type_text_label"), T("step_form.step_type_text_desc")),
             ("drag", T("step.drag_label"), T("step_form.step_drag_desc")),
             ("scroll", T("step.scroll_label"), T("step_form.step_scroll_desc")),
             ("wait", T("step.wait_label"), T("step_form.step_wait_desc")),
@@ -4441,11 +4496,11 @@ class MainWindow(QMainWindow):
             )
         if step_type == "wait":
             default_params["ms"] = self._rule_config_ctrl.get_setting(self, "default_wait_ms", 500)
-        if step_type in ("click", "key", "drag", "scroll"):
+        if step_type in ("click", "key", "type_text", "drag", "scroll"):
             default_params["after_delay_ms"] = self._rule_config_ctrl.get_setting(
                 self, "default_after_delay_ms", 0
             )
-        if step_type in ("detect", "match_image"):
+        if step_type in ("detect", "match_image", "color_detect"):
             default_params["after_delay_ms"] = self._rule_config_ctrl.get_setting(
                 self, "default_detect_after_delay_ms", 0
             )

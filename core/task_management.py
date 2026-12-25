@@ -141,7 +141,7 @@ def _validate_rule_structure(raw: dict, warnings: list[str]) -> bool:
         # 驗證在載入時會被靜默移除的情況，此處先行警告（含規則名）
         vfy = pp.get("verify")
         if vfy is not None:
-            if stype not in ("click", "key", "drag", "scroll"):
+            if stype not in ("click", "key", "type_text", "drag", "scroll"):
                 if stype == "match_image":
                     warnings.append(
                         f"規則「{raw['name']}」步驟 {i} 圖片比對不支援動作後驗證，驗證將被移除"

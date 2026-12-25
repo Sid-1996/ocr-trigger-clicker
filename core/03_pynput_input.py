@@ -320,6 +320,27 @@ def send_hold_key(key: str, duration_ms: int = 0, cancel=None) -> bool:
     return True
 
 
+def send_text(text: str, cancel=None) -> bool:
+    """逐字輸入；任一字元無法輸入即回傳 False（已輸入的前字不回滾）。
+
+    中斷檢查在每個字元之間（長文字按停止能即時停）。含換行視為 Enter 鍵。
+    """
+    if not text:
+        return False
+    kb = pynput.keyboard.Controller()
+    with _lock:
+        for ch in text:
+            if cancel is not None and cancel.is_set():
+                _log.info("已取消，略過文字輸入")
+                return False
+            try:
+                kb.type(ch)
+            except Exception:
+                _log.warning("無法輸入字元: %r", ch)
+                return False
+    return True
+
+
 def shutdown() -> None:
     pass
 

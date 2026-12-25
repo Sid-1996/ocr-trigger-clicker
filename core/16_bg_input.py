@@ -192,6 +192,63 @@ _VK_MAP: dict[str, int] = {
     "numpaddel": 0x2E,
 }
 
+# 字元 → (VK, 是否需要 Shift)（US 鍵盤布局；frida 路徑逐字輸入用）
+_CHAR_VK_SHIFT: dict[str, tuple[int, bool]] = {}
+for _ch in "abcdefghijklmnopqrstuvwxyz":
+    _CHAR_VK_SHIFT[_ch] = (ord(_ch.upper()), False)
+    _CHAR_VK_SHIFT[_ch.upper()] = (ord(_ch.upper()), True)
+for _ch in "0123456789":
+    _CHAR_VK_SHIFT[_ch] = (ord(_ch), False)
+_CHAR_VK_SHIFT.update(
+    {
+        " ": (0x20, False),
+        "\n": (0x0D, False),
+        "\r": (0x0D, False),
+        "\t": (0x09, False),
+        "-": (0xBD, False),
+        "=": (0xBB, False),
+        "[": (0xDB, False),
+        "]": (0xDD, False),
+        "\\": (0xDC, False),
+        ";": (0xBA, False),
+        "'": (0xDE, False),
+        ",": (0xBC, False),
+        ".": (0xBE, False),
+        "/": (0xBF, False),
+        "`": (0xC0, False),
+    }
+)
+for _shifted, _base in {
+    "!": "1",
+    "@": "2",
+    "#": "3",
+    "$": "4",
+    "%": "5",
+    "^": "6",
+    "&": "7",
+    "*": "8",
+    "(": "9",
+    ")": "0",
+    "_": "-",
+    "+": "=",
+    "{": "[",
+    "}": "]",
+    "|": "\\",
+    ":": ";",
+    '"': "'",
+    "<": ",",
+    ">": ".",
+    "?": "/",
+    "~": "`",
+}.items():
+    _CHAR_VK_SHIFT[_shifted] = (_CHAR_VK_SHIFT[_base][0], True)
+del _ch, _shifted, _base
+
+
+def _char_to_vk_shift(ch: str) -> tuple[int, bool] | None:
+    return _CHAR_VK_SHIFT.get(ch)
+
+
 # 需要 extended-key 標記（lParam bit 24）的按鍵：方向鍵/Home/End/PgUp/PgDn/Ins/Del/
 # NumpadDiv/NumLock。MapVirtualKeyW 不會回填此位元，漏設會讓部分遊戲誤判。
 _EXTENDED_VK = frozenset(
@@ -639,6 +696,67 @@ def send_key(hwnd: int, key: str, cancel=None) -> bool:
                     ledger.record(f"按鍵 vk={vk}", lambda: _key_pynput(hwnd, vk, False))
                 _interruptible_wait(20, cancel)
             return ok
+        return False
+
+
+def send_text(hwnd: int, text: str, cancel=None) -> bool:
+    """逐字輸入（US 布局英數符號；無法對應的字元在送出任何字元前就回傳 False）。
+
+    任一字元失敗即中止並回傳 False（已輸入的前字不回滾）；Shift 與按鍵的
+    放開一定嘗試送出，不受取消閘阻擋（由 finally 保證）。
+    """
+    _reset_error_state()
+    if not text:
+        return False
+    plan: list[tuple[int, bool]] = []
+    for ch in text:
+        mapped = _char_to_vk_shift(ch)
+        if mapped is None:
+            _log.warning("Cannot type char: %r", ch)
+            return False
+        plan.append(mapped)
+    if cancel is not None and cancel.is_set():
+        _log.info("已取消，略過背景文字輸入")
+        return False
+    with _lock:
+        if cancel is not None and cancel.is_set():
+            return False
+        if _method == "frida":
+            f = _frida()
+            for vk, need_shift in plan:
+                if cancel is not None and cancel.is_set():
+                    return False
+                if need_shift and not f.key(hwnd, 0x10, True):
+                    _set_error("背景文字輸入 Shift 按下失敗")
+                    return False
+                try:
+                    if not f.key(hwnd, vk, True):
+                        _set_error(f"背景文字輸入按下失敗（vk={vk}）")
+                        return False
+                    _interruptible_wait(25, cancel)
+                finally:
+                    if not f.key(hwnd, vk, False):
+                        _set_error(f"背景文字輸入放開失敗（vk={vk}），按鍵可能卡住")
+                    if need_shift:
+                        f.key(hwnd, 0x10, False)
+            return True
+        if _method == "pynput":
+            with _PressLedger() as ledger:
+                for vk, need_shift in plan:
+                    if cancel is not None and cancel.is_set():
+                        return False
+                    if need_shift:
+                        if not _key_pynput(hwnd, 0x10, True):
+                            return False
+                        ledger.record("Shift", lambda: _key_pynput(hwnd, 0x10, False))
+                    if not _key_pynput(hwnd, vk, True):
+                        return False
+                    ledger.record(f"按鍵 vk={vk}", lambda vk=vk: _key_pynput(hwnd, vk, False))
+                    _interruptible_wait(25, cancel)
+                    _key_pynput(hwnd, vk, False)
+                    if need_shift:
+                        _key_pynput(hwnd, 0x10, False)
+            return True
         return False
 
 

@@ -1,6 +1,7 @@
 import base64
 import logging
 import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -4230,6 +4231,208 @@ class _KeyStepForm(QWidget):
             self._verify.save()
         except Exception:
             pass
+
+
+class _TypeTextStepForm(QWidget):
+    def __init__(
+        self,
+        parent_list,
+        step,
+        idx,
+        roi_cb=None,
+        capture_cb=None,
+        window_title_cb=None,
+        groups_provider=None,
+        rules_provider=None,
+        task_path_cb=None,
+        exclude_rule_id="",
+        step_count=0,
+    ):
+        super().__init__()
+        self._list = parent_list
+        self._step = step
+        self._idx = idx
+        self._step_count = step_count
+        form = QFormLayout(self)
+        form.setContentsMargins(12, 6, 12, 6)
+
+        self._text = QLineEdit()
+        _raw_text = step.params.get("text", "")
+        self._text.setText(_raw_text if isinstance(_raw_text, str) else "")
+        self._text.setToolTip(T("step_form.type_text_hint"))
+        form.addRow(T("step_form.type_text_label"), self._text)
+
+        self._after_delay = _NoWheelSpin()
+        self._after_delay.setRange(0, 60000)
+        self._after_delay.setSuffix(" ms")
+        _raw_after_delay = step.params.get("after_delay_ms", 0)
+        self._after_delay_raw = _bind_raw_value(
+            self._after_delay, _raw_after_delay, _num_to_int(_raw_after_delay, 0)
+        )
+        self._after_delay.setToolTip(T("tooltip.after_delay"))
+        form.addRow(T("step_form.after_delay_label"), self._after_delay)
+
+        self._verify = _VerifyWidget(
+            self._list,
+            self._step,
+            roi_cb=roi_cb,
+            capture_cb=capture_cb,
+            window_title_cb=window_title_cb,
+            groups_provider=groups_provider,
+            rules_provider=rules_provider,
+            task_path_cb=task_path_cb,
+            exclude_rule_id=exclude_rule_id,
+            step_idx=self._idx,
+            step_count=self._step_count,
+        )
+        form.addRow(self._verify)
+
+    def save(self):
+        self._step.params["text"] = self._text.text()
+        self._step.params["after_delay_ms"] = self._after_delay_raw.value()
+        try:
+            self._verify.save()
+        except Exception:
+            pass
+
+
+class _ColorDetectStepForm(QWidget):
+    """顏色偵測表單。v1 不含 on_fail 編輯器：save() 不觸碰既有 on_fail，
+    手改 JSON 設定過的失敗處理會被保留（預設 stop）。"""
+
+    def __init__(
+        self,
+        parent_list,
+        step,
+        idx,
+        roi_cb,
+        rules_provider=None,
+        exclude_rule_id="",
+        groups_provider=None,
+        step_count=0,
+    ):
+        super().__init__(parent_list)
+        self._list = parent_list
+        self._step = step
+        self._idx = idx
+        self._step_count = step_count
+        self._roi_cb = roi_cb
+        self._rules_provider = rules_provider
+        self._exclude_rule_id = exclude_rule_id
+        self._groups_provider = groups_provider
+        p = step.params
+        form = QFormLayout(self)
+        form.setContentsMargins(12, 6, 12, 6)
+
+        roi = p.get("roi", {}) if isinstance(p.get("roi", {}), dict) else {}
+        self._roi = {
+            "x": roi.get("x", 0),
+            "y": roi.get("y", 0),
+            "w": roi.get("w", 0),
+            "h": roi.get("h", 0),
+        }
+        if "roi_coord" in roi:
+            self._roi["roi_coord"] = roi["roi_coord"]
+        zero = all(roi.get(k, 0) == 0 for k in ("x", "y", "w", "h"))
+        self._roi_label = QLabel(T("summary.whole_window") if zero else _fmt_roi(roi))
+        self._roi_btn = QPushButton(T("step_form.detect_roi"))
+        self._roi_btn.setToolTip(T("tooltip.roi"))
+        if roi_cb:
+            self._roi_btn.clicked.connect(self._pick_roi)
+        roi_row = QWidget()
+        rr = QHBoxLayout(roi_row)
+        rr.setContentsMargins(0, 0, 0, 0)
+        rr.addWidget(self._roi_label)
+        rr.addWidget(self._roi_btn)
+        form.addRow(T("step_form.detect_region"), roi_row)
+
+        _raw_color = p.get("color", "#FF0000")
+        self._color_edit = QLineEdit(_raw_color if isinstance(_raw_color, str) else "")
+        self._color_edit.setToolTip(T("step_form.color_detect_hint"))
+        self._color_edit.textChanged.connect(self._apply_color_preview)
+        self._swatch = QPushButton()
+        self._swatch.setFixedWidth(36)
+        self._swatch.setToolTip(T("step_form.color_detect_pick"))
+        self._swatch.clicked.connect(self._pick_color)
+        self._pick_btn = QPushButton(T("step_form.color_detect_pick"))
+        self._pick_btn.clicked.connect(self._pick_color)
+        color_row = QWidget()
+        cr = QHBoxLayout(color_row)
+        cr.setContentsMargins(0, 0, 0, 0)
+        cr.addWidget(self._swatch)
+        cr.addWidget(self._color_edit)
+        cr.addWidget(self._pick_btn)
+        form.addRow(T("step_form.color_detect_color"), color_row)
+        self._apply_color_preview()
+
+        self._tolerance = _NoWheelSpin()
+        self._tolerance.setRange(0, 255)
+        try:
+            self._tolerance.setValue(int(p.get("tolerance", 40)))
+        except (TypeError, ValueError):
+            self._tolerance.setValue(40)
+        form.addRow(T("step_form.color_tolerance"), self._tolerance)
+
+        self._min_percent = _NoWheelDoubleSpin()
+        self._min_percent.setRange(0.0, 100.0)
+        self._min_percent.setDecimals(1)
+        self._min_percent.setSuffix("%")
+        try:
+            self._min_percent.setValue(float(p.get("min_percent", 50)))
+        except (TypeError, ValueError):
+            self._min_percent.setValue(50.0)
+        form.addRow(T("step_form.color_min_percent"), self._min_percent)
+
+        self._after_delay = _NoWheelSpin()
+        self._after_delay.setRange(0, 60000)
+        self._after_delay.setSingleStep(100)
+        self._after_delay.setSuffix(" ms")
+        _raw_after_delay = p.get("after_delay_ms", 0)
+        self._after_delay_raw = _bind_raw_value(
+            self._after_delay, _raw_after_delay, _num_to_int(_raw_after_delay, 0)
+        )
+        self._after_delay.setToolTip(T("tooltip.detect_after_delay"))
+        form.addRow(T("step_form.detect_after_delay_label"), self._after_delay)
+
+        hint = QLabel(T("step_form.color_detect_hint"))
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color: #888; font-size: 11px;")
+        form.addRow(hint)
+
+    def _valid_color_text(self) -> str:
+        t = self._color_edit.text().strip()
+        return t if re.fullmatch(r"#[0-9A-Fa-f]{6}", t) else ""
+
+    def _apply_color_preview(self):
+        valid = self._valid_color_text()
+        self._swatch.setStyleSheet(f"background: {valid if valid else '#888888'};")
+
+    def _pick_color(self):
+        from PyQt6.QtWidgets import QColorDialog
+
+        current = QColor(self._valid_color_text() or "#FF0000")
+        chosen = QColorDialog.getColor(current, self, T("step_form.color_detect_color"))
+        if chosen.isValid():
+            self._color_edit.setText(chosen.name().upper())
+            self._apply_color_preview()
+
+    def _pick_roi(self):
+        if self._roi_cb:
+            result = self._roi_cb()
+            if result:
+                self._roi = dict(result)
+                self._step.params["roi"] = result
+                z = all(result.get(k, 0) == 0 for k in ("x", "y", "w", "h"))
+                self._roi_label.setText(T("summary.whole_window") if z else _fmt_roi(result))
+                self.save()
+                self._list.steps_changed.emit()
+
+    def save(self):
+        self._step.params["roi"] = dict(self._roi)
+        self._step.params["color"] = self._color_edit.text().strip()
+        self._step.params["tolerance"] = self._tolerance.value()
+        self._step.params["min_percent"] = self._min_percent.value()
+        self._step.params["after_delay_ms"] = self._after_delay_raw.value()
 
 
 class _WaitStepForm(QWidget):

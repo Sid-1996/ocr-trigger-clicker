@@ -232,6 +232,34 @@ def _prematch_pure(
     )
 
 
+def _parse_hex_color(value) -> tuple[int, int, int] | None:
+    """'#RRGGBB' → (R, G, B)；格式錯誤回 None。"""
+    if not isinstance(value, str):
+        return None
+    s = value.strip()
+    if len(s) != 7 or not s.startswith("#"):
+        return None
+    try:
+        return int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16)
+    except ValueError:
+        return None
+
+
+def _color_match_fraction(
+    region_bgr: np.ndarray, rgb: tuple[int, int, int], tolerance: int
+) -> float:
+    """ROI 內每個通道與目標色差 ≤ tolerance 的像素比例（0.0–1.0）。
+
+    影像是 OpenCV BGR，目標色以 RGB 存，比較時把目標反轉成 BGR。
+    """
+    if region_bgr is None or region_bgr.size == 0 or region_bgr.ndim != 3:
+        return 0.0
+    target = np.array([rgb[2], rgb[1], rgb[0]], dtype=np.int16)
+    diff = np.abs(region_bgr.astype(np.int16) - target)
+    matched = np.all(diff <= max(0, min(255, int(tolerance))), axis=2)
+    return float(matched.mean())
+
+
 def _crop_hash(crop: np.ndarray) -> bytes:
     """ROI 裁切內容指紋（blake2b-16B）。RapidOCR 對相同輸入 deterministic，
     故逐位元相同的裁切可直接複用上次辨識結果而不需重跑 OCR。"""
@@ -570,7 +598,7 @@ class MainLoop:
             self._action_log_ts[dedup_key] = now
         self._logger.info(msg)
 
-    _DETECT_STEP_TYPES = frozenset({"detect", "compare", "match_image"})
+    _DETECT_STEP_TYPES = frozenset({"detect", "compare", "match_image", "color_detect"})
 
     @classmethod
     def _is_detect_step(cls, step) -> bool:
@@ -733,6 +761,13 @@ class MainLoop:
             _bg_input.set_method(mode)
             return _bg_input.send_key(self._window_hwnd, key, self._stop_event)
         return _input_mod.send_key(key, self._stop_event)
+
+    def _send_type_text(self, text: str) -> bool:
+        mode = self._config_store.get("interaction_mode")
+        if mode == "frida" and self._window_hwnd:
+            _bg_input.set_method(mode)
+            return _bg_input.send_text(self._window_hwnd, text, self._stop_event)
+        return _input_mod.send_text(text, self._stop_event)
 
     def _send_scroll(self, direction: str) -> bool:
         mode = self._config_store.get("interaction_mode")
@@ -1202,6 +1237,34 @@ class MainLoop:
         self._fail_since.pop(f"{rule.id}:{ctx.step_idx}", None)
         ctx.matched_text = results[0]
         return StepResult("continue")
+
+    def _handle_color_detect(self, params: dict, ctx: StepContext, rule: Rule) -> StepResult:
+        rgb = _parse_hex_color(params.get("color", ""))
+        if rgb is None:
+            return StepResult("stop", detail=T("exec_log.detail.color_invalid"))
+        try:
+            tolerance = max(0, min(255, int(params.get("tolerance", 40))))
+        except (TypeError, ValueError):
+            tolerance = 40
+        try:
+            min_percent = max(0.0, min(100.0, float(params.get("min_percent", 50))))
+        except (TypeError, ValueError):
+            min_percent = 50.0
+
+        roi = self._resolve_roi(params.get("roi", {}), ctx.rect)
+        h_img, w_img = ctx.img.shape[:2]
+        if any(roi.get(k, 0) != 0 for k in ("w", "h")):
+            rx1, ry1 = max(0, int(roi["x"])), max(0, int(roi["y"]))
+            rx2 = min(w_img, int(roi["x"]) + int(roi["w"]))
+            ry2 = min(h_img, int(roi["y"]) + int(roi["h"]))
+            region = ctx.img[ry1:ry2, rx1:rx2] if rx2 > rx1 and ry2 > ry1 else ctx.img
+        else:
+            region = ctx.img
+        fraction = _color_match_fraction(region, rgb, tolerance)
+        if fraction * 100 >= min_percent:
+            self._fail_since.pop(f"{rule.id}:{ctx.step_idx}", None)
+            return StepResult("continue")
+        return self._handle_on_fail(params, ctx, rule)
 
     def _handle_compare(self, params: dict, ctx: StepContext, rule: Rule) -> StepResult:
         roi = self._resolve_roi(params.get("roi", {}), ctx.rect)
@@ -1751,6 +1814,40 @@ class MainLoop:
 
         return StepResult("continue")
 
+    def _handle_type_text(self, params: dict, ctx: StepContext, rule: Rule) -> StepResult:
+        gate = self._stop_gate()
+        if gate is not None:
+            return gate
+        text = params.get("text", "")
+        if not isinstance(text, str) or not text:
+            return StepResult("stop", detail=T("exec_log.detail.type_text_empty"))
+
+        if not self._can_perform_action():
+            return StepResult("stop", detail=T("exec_log.detail.cps_limit"))
+        if self._is_tool_foreground():
+            return StepResult("stop", detail=T("exec_log.detail.tool_foreground"))
+
+        with self._focus_guard() as focus_ok:
+            if not focus_ok:
+                return StepResult("stop", detail=T("exec_log.detail.comms_fail"))
+            self._activate_window()
+            gate = self._stop_gate()
+            if gate is not None:
+                return gate
+            ok = self._send_type_text(text)
+        if ok:
+            self._perf.record_click()
+            ctx.triggered = True
+            if not rule.quiet:
+                self._log(
+                    f"規則「{rule.name}」輸入文字 {text[:30]!r}",
+                    dedup_key=f"{rule.id}:type_text:{text[:30]}",
+                )
+        elif self._config_store.get("interaction_mode") == "frida":
+            self._report_bg_failure()
+
+        return StepResult("continue")
+
     def _handle_drag(self, params: dict, ctx: StepContext, rule: Rule) -> StepResult:
         gate = self._stop_gate()
         if gate is not None:
@@ -2104,11 +2201,13 @@ class MainLoop:
             "detect": self._handle_detect,
             "click": self._handle_click,
             "key": self._handle_key,
+            "type_text": self._handle_type_text,
             "wait": self._handle_wait,
             "jump": self._handle_jump,
             "drag": self._handle_drag,
             "scroll": self._handle_scroll,
             "match_image": self._handle_match_image,
+            "color_detect": self._handle_color_detect,
             "compare": self._handle_compare,
             "sum": self._handle_sum,
             "notify": self._handle_notify,
@@ -2203,7 +2302,17 @@ class MainLoop:
                 ctx.matched_ns = time.monotonic_ns()
             ms = step.params.get("after_delay_ms", 0) or 0
             if (
-                step.type in ("click", "key", "drag", "scroll", "detect", "match_image")
+                step.type
+                in (
+                    "click",
+                    "key",
+                    "type_text",
+                    "drag",
+                    "scroll",
+                    "detect",
+                    "match_image",
+                    "color_detect",
+                )
                 and result.action == "continue"
                 and not ctx.on_fail_fired  # on_fail=key 的失敗continue不算成功，不等待
                 and ms > 0
@@ -2215,7 +2324,7 @@ class MainLoop:
                 self._frame_waited_ms += ms  # 刻意等待：過慢判定時扣除
             # Verify: optional post-condition on new frames (not ctx.img) — 僅動作四類（追溯 ADR-0005）
             if (
-                step.type in ("click", "key", "drag", "scroll")
+                step.type in ("click", "key", "type_text", "drag", "scroll")
                 and result.action == "continue"
                 and not ctx.on_fail_fired
                 and isinstance(step.params.get("verify"), dict)

@@ -21,6 +21,15 @@ _STEP_DEFAULTS = {
         "after_delay_ms": 0,
     },
     "key": {"key": "", "hold_ms": 0, "after_delay_ms": 0},
+    "type_text": {"text": "", "after_delay_ms": 0},
+    "color_detect": {
+        "roi": {"x": 0, "y": 0, "w": 0, "h": 0},
+        "color": "#FF0000",
+        "tolerance": 40,
+        "min_percent": 50,
+        "on_fail": "stop",
+        "after_delay_ms": 0,
+    },
     "drag": {
         "target": "text_center",
         "x": 0,
@@ -518,8 +527,8 @@ def _normalize_step_params(step_type: str, params: dict | None, rule_name: str =
         if _legacy_marker is not None:
             base["_migration"] = _legacy_marker["_migration"]
 
-    # verify is action-only optional; normalize after base merge — 僅動作四類，match_image 已收斂（追溯 ADR-0005）
-    if step_type in ("click", "key", "drag", "scroll"):
+    # verify is action-only optional; normalize after base merge — 僅動作類，match_image 已收斂（追溯 ADR-0005）
+    if step_type in ("click", "key", "type_text", "drag", "scroll"):
         raw_verify = params.get("verify", None)
         if raw_verify is not None:
             v = _normalize_verify(raw_verify, rule_name=rule_name)
@@ -580,6 +589,17 @@ def _normalize_step_params(step_type: str, params: dict | None, rule_name: str =
     elif step_type == "key":
         base["key"] = str(base.get("key", ""))
         base["hold_ms"] = max(0, _as_int(base.get("hold_ms", 0), 0))
+        base["after_delay_ms"] = max(0, _as_int(base.get("after_delay_ms", 0), 0))
+    elif step_type == "type_text":
+        _raw_text = base.get("text", "")
+        base["text"] = _raw_text if isinstance(_raw_text, str) else ""
+        base["after_delay_ms"] = max(0, _as_int(base.get("after_delay_ms", 0), 0))
+    elif step_type == "color_detect":
+        base["roi"] = _sanitize_roi(base.get("roi"))
+        base["color"] = str(base.get("color", "#FF0000")).strip()
+        base["tolerance"] = max(0, min(255, _as_int(base.get("tolerance", 40), 40)))
+        base["min_percent"] = max(0.0, min(100.0, _as_float(base.get("min_percent", 50), 50.0)))
+        base["on_fail"] = _normalize_on_fail(base.get("on_fail", "stop"), allow_skip=True)
         base["after_delay_ms"] = max(0, _as_int(base.get("after_delay_ms", 0), 0))
     elif step_type == "scroll":
         base["direction"] = str(base.get("direction", "WheelDown"))

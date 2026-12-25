@@ -64,6 +64,8 @@ _VALID_STEP_TYPES = frozenset(
         "detect",
         "click",
         "key",
+        "type_text",
+        "color_detect",
         "wait",
         "jump",
         "drag",
@@ -174,6 +176,21 @@ def rule_preflight(rule: Rule) -> PreflightResult:
                 elif text.strip() == "":
                     _add_problem("empty_detect_text", idx)
             # 若 text 為非空白字串，則不產生任何問題
+
+        # ── 2b. type_text 文字驗證 ─────────────────────────────────────
+        if step_type == "type_text":
+            if "text" not in params or params.get("text") == "":
+                _add_problem("empty_type_text", idx)
+            elif not isinstance(params.get("text"), str):
+                _add_problem("invalid_type_text", idx)
+
+        # ── 2c. color_detect 顏色格式驗證 ──────────────────────────────
+        if step_type == "color_detect":
+            import re as _re
+
+            _color = params.get("color", "")
+            if not isinstance(_color, str) or not _re.fullmatch(r"#[0-9A-Fa-f]{6}", _color.strip()):
+                _add_problem("invalid_color_detect", idx)
 
         # ── 3. 未知 Step 類型檢查 ───────────────────────────────────────
         if step_type not in _VALID_STEP_TYPES:

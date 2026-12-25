@@ -716,6 +716,17 @@ class TestRunController:
                     if not k:
                         _fatal(idx, "terminal")  # 引擎：key_empty 直接 stop
 
+                elif step.type == "type_text":
+                    p = step.params
+                    txt = p.get("text", "")
+                    ad = p.get("after_delay_ms", 0) or 0
+                    log.append(
+                        T("test.type_text_action", idx=idx + 1, text=str(txt)[:30])
+                        + (f" {T('summary.format_after_delay', ms=ad)}" if ad else "")
+                    )
+                    if not isinstance(txt, str) or not txt:
+                        _fatal(idx, "terminal")  # 引擎：type_text_empty 直接 stop
+
                 elif step.type == "wait":
                     p = step.params
                     log.append(T("test.wait", idx=idx + 1, ms=p.get("ms", 500)))
@@ -878,6 +889,79 @@ class TestRunController:
                                 "h": rh,
                             }
                         )
+
+                elif step.type == "color_detect":
+                    p = step.params
+                    rgb = _main_loop_mod._parse_hex_color(p.get("color", ""))
+                    if rgb is None:
+                        log.append(
+                            T(
+                                "test.color_invalid",
+                                idx=idx + 1,
+                                color=str(p.get("color", "")),
+                            )
+                        )
+                        _fatal(idx, "terminal")  # 引擎：color_invalid 直接 stop
+                    else:
+                        roi = _resolve(p.get("roi", {}))
+                        try:
+                            tolerance = max(0, min(255, int(p.get("tolerance", 40))))
+                        except (TypeError, ValueError):
+                            tolerance = 40
+                        try:
+                            min_percent = max(0.0, min(100.0, float(p.get("min_percent", 50))))
+                        except (TypeError, ValueError):
+                            min_percent = 50.0
+                        rx, ry = roi.get("x", 0), roi.get("y", 0)
+                        rw = roi.get("w", img.shape[1]) or img.shape[1]
+                        rh = roi.get("h", img.shape[0]) or img.shape[0]
+                        rx2 = min(img.shape[1], int(rx) + int(rw))
+                        ry2 = min(img.shape[0], int(ry) + int(rh))
+                        region = img[ry:ry2, rx:rx2] if rx2 > rx and ry2 > ry else img
+                        fraction = _main_loop_mod._color_match_fraction(region, rgb, tolerance)
+                        pct = fraction * 100
+                        if pct >= min_percent:
+                            log.append(
+                                T(
+                                    "test.color_hit",
+                                    idx=idx + 1,
+                                    color=p.get("color", ""),
+                                    percent=f"{pct:.0f}",
+                                )
+                            )
+                            markers.append(
+                                {
+                                    "step": idx + 1,
+                                    "shape": "rect",
+                                    "color": (0, 200, 0),
+                                    "x": rx,
+                                    "y": ry,
+                                    "w": rw,
+                                    "h": rh,
+                                }
+                            )
+                        else:
+                            log.append(
+                                T(
+                                    "test.color_miss",
+                                    idx=idx + 1,
+                                    color=p.get("color", ""),
+                                    percent=f"{pct:.0f}",
+                                    min_percent=f"{min_percent:.0f}",
+                                )
+                            )
+                            _fatal(idx, _dry_fail_fate(p.get("on_fail", "stop")))
+                            markers.append(
+                                {
+                                    "step": idx + 1,
+                                    "shape": "rect",
+                                    "color": (0, 0, 200),
+                                    "x": rx,
+                                    "y": ry,
+                                    "w": rw,
+                                    "h": rh,
+                                }
+                            )
 
                 else:
                     log.append(T("test.unknown_step", idx=idx + 1, type=step.type))
