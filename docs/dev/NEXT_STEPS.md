@@ -1,19 +1,14 @@
 # 下一步（NEXT_STEPS）
 
-> 最後更新：2026-11-07（HEAD `d49ea3c` = `origin/master`，距 v0.4.8 共 59 顆 commit 未發布；v0.4.9 尚未發布——無 tag、無 GitHub Release）
+> 最後更新：2026-12-27（HEAD `master` = `origin/master`；最新正式版 v0.5.0 已發布，tag `v0.5.0`）
 
 ## 建議順序
 
-### 0. 發布前收尾（本次已完成程式碼與文件收斂，剩餘待辦）
+### 0. 發布狀態（2026-12-27 收尾）
 
-程式碼與測試已收斂進 `45aefbd`（R-1／R-3 修正＋新測試）、`0f77931`（R-5 修正＋新測試）
-與文件 commit；工作區僅剩 `.agents/`、`skills-lock.json` 兩個工具檔（不納入任何 commit、不刪除）。
-
-待辦：
-- `.\release.ps1 -Version "0.4.9" -FeedTest` → 試發沙箱
-- E2E 驗證（檢查更新／自動更新／防雙開／切換語言）
-- `.\release.ps1 -Version "0.4.9"` → 正式庫
-- 發布說明以 `docs/dev/CHANGELOG.md` 的 v0.4.9 草稿為基礎
+- v0.4.9 已於 2026-11-09 發布；v0.5.0 已於 2026-12-27 發布（含 v0.4.9 之後累積功能與 issue #5 修復），發行說明見 `docs/dev/CHANGELOG.md` 的 v0.5.0 區塊與 GitHub Release。
+- 待辦：追蹤 Windows Defender 誤判覆審結果（Submission ID `42f340d2-5890-41f1-b85c-113ee39cc9aa`，Pending）；結果出來後更新 release 內的誤判提醒（解除偵測則移除或改寫該段）。
+- 其餘未結案條件見 §1 真機驗證，未完成前不得宣稱 frida／hybrid 相關路徑已驗證。
 
 ### 1. 真機驗證（阻塞 frida 相關結案宣告）
 - **Frida 輸入取消與 Release 語意**（E2-A2／E2-A2-F1）：真實整合驗證 harness 已備（P0：`600c393` 目標程序 ＋ `4db77f` 工作台 ＋ `0a8afbb` A/B/C 測試，需 `OTC_RUN_INPUT_INTEGRATION=1` 桌面執行），但 2026-11-07 本次重跑中 13 項 skip，**尚未實際執行，不得宣稱已驗證**。需在真實遊戲驗證：停止後不再送出 DOWN、UP 必定送出、放開失敗可被回報。

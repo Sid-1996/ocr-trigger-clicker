@@ -1,7 +1,8 @@
 # 目前狀態（CURRENT_STATUS）
 
-> 最後更新：2026-11-12
-> 對應階段：**E2／P2 階段收斂 ＋ v0.4.9 發布前修正**（Global Stop／輸入取消／後台失敗回報／通知去重／R-1／R-3／R-5）
+> 最後更新：2026-12-27
+> 對應版本：**v0.5.0 已正式發布**（2026-12-27，tag `v0.5.0`；含 v0.4.9 之後累積功能與 issue #5 托盤圖示／單實例喚回／離開誤跳通知修復）
+> 待辦追蹤：Windows Defender 誤判申訴已提交 Microsoft（Submission ID `42f340d2-5890-41f1-b85c-113ee39cc9aa`，結果 Pending；見下方「2026-12-27 收尾狀態」）
 > 2026-11-12 補充：UX3-01／UX3-03（執行日誌定位 ＋ 啟動前檢核深化）——詳見下方「本次完成」的 UX3-01／UX3-03 章節
 > 2026-11-12 補充：UX3-07（執行中「在跑什麼」可視化）——詳見下方「本次完成」的 UX3-07 章節
 > 2026-11-10 補充：UX3-06（Click／Drag 目標選項與驗證改善）——詳見下方「本次完成」的 UX3-06 章節
@@ -32,11 +33,17 @@
 
 ## 工作區狀態
 
-- branch：`master`
-- HEAD = UX3-02 辨識面補完（`64afb39`）；`origin/master` = `64afb39`（2026-11-12 已 push，ahead 0 / behind 0）
-- **staged：空**；工作區乾淨（2026-11-12 UX3-02 收尾）
-- 距上次發布（`v0.4.8`）累計 **97 顆** commit 未發布（`git rev-list --count v0.4.8..HEAD`，2026-11-12 核實）
-- **v0.4.9 尚未發布**：無 tag、無 GitHub Release（`gh release view v0.4.9` → not found）；`_version.py`／`pyproject.toml` 仍為 `0.4.8`，最新正式版仍是 `v0.4.8`（2026-10-24）
+- branch：`master`（= `origin/master`，2026-12-27 核實）
+- **staged：空**；工作區乾淨
+- 最新正式版：**v0.5.0 已發布**（tag `v0.5.0` 指向 bump commit `a87e985`；其後僅文件／鎖檔同步 commit，未再發版）
+- 完整測試（v0.5.0 發版建置時）：**1968 passed, 13 skipped**
+
+## 2026-12-27 收尾狀態（v0.5.0 發佈後）
+
+- v0.5.0 已正式發布，GitHub Release 內文含防毒誤判提醒與下載檔 SHA256；GitHub issue #5 已回覆並關閉（修復 commit `01eb461`、`56b6158`）。
+- Windows Defender 將 v0.5.0 的未簽名啟動 stub 誤判為 `Trojan:Win32/Yomal!rfn` 並隔離；樣本（密碼 `infected` 的加密 zip，內含檔 SHA256 `e8a18ab3…434bfd`）已提交 Microsoft 重新評估（Submission ID `42f340d2-5890-41f1-b85c-113ee39cc9aa`，Pending）。覆審結果出來前，所有發佈包都應保留 release 內的誤判提醒。
+- 本地修復分支 `fix/tray-icon-single-instance-wake` 已併入 `master`；其 tip 為 amend 前的舊文件 commit，內容已被 master 上的 `cd36560` 取代，待確認後可刪除該本地分支。
+- 真機驗證未完成項目不變（見 NEXT_STEPS §真機驗證），不得宣稱 frida／hybrid 相關路徑已驗證。
 
 ## 測試統計（實測）
 
