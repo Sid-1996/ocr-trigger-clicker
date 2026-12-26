@@ -86,7 +86,7 @@
 | core self-check（4 檔） | ✅ 全 exit=0 | `03_pynput_input`／`05_main_loop`／`16_bg_input`／`18_frida_bg` |
 | 座標校正 `--self-check` | ✅ passed | |
 | 座標校正 `--diagnose` | ✅ 通過 | 三模式截圖／OCR／座標路由全部符合預期 |
-| 座標校正 `--e2e` | ✅ 6/6 通過 | 三模式 × 有框／無框，最大偏差 0px（2026-11-12 記錄；12 月的座標契約修正僅以 pytest 覆蓋，未重跑 e2e 矩陣） |
+| 座標校正 `--e2e` | ✅ 6/6 通過 | 三模式 × 有框／無框，最大偏差 0px（2026-12-27 重跑：`--self-check`／`--diagnose`／`--e2e` 全 exit 0，涵蓋 12 月座標契約修正後的真點擊路徑） |
 | i18n 三語齊 | ✅ zh_TW / en / ja 新 key 同步 | |
 
 ## 本次完成（E2／P2 階段）
