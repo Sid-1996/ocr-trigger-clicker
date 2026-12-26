@@ -2,6 +2,15 @@ name: build-windows
 
 on:
   workflow_dispatch:
+    inputs:
+      feed:
+        description: "更新 feed：prod=正式庫 / test=沙箱庫"
+        required: true
+        default: prod
+        type: choice
+        options:
+          - prod
+          - test
   push:
     tags:
       - "v*.*.*"
@@ -16,7 +25,11 @@ concurrency:
 env:
   PACK_ID: OCRTriggerClicker
   VPK_VERSION: "1.2.161"
-  REPO_SLUG: Sid-1996/ocr-trigger-clicker
+  # 釘死 Python patch 版：runner 預設會漂移（3.13.17 → 3.13.18…），
+  # 每次漂移都會讓產物雜湊改變，簽章與重現性都需要固定。
+  UV_PYTHON: "3.13.15"
+  # 只用系統（setup-python 裝的那套），不要讓 uv 另外下載 managed 版本
+  UV_PYTHON_PREFERENCE: "only-system"
 
 jobs:
   build:
@@ -31,11 +44,11 @@ jobs:
           # 需要 .git：_version.py::build_id() 會跑 git rev-parse 取短雜湊
           fetch-depth: 0
 
-      - name: Setup Python 3.13
+      - name: Setup Python 3.13.15
         uses: actions/setup-python@v5
         with:
-          # 對齊 pyproject.toml 的 requires-python = ">=3.13,<3.14"
-          python-version: "3.13"
+          # 對齊 pyproject.toml 的 requires-python = ">=3.13,<3.14"，patch 版寫死避免漂移
+          python-version: "3.13.15"
 
       - name: Setup uv (with cache)
         uses: astral-sh/setup-uv@v6
@@ -53,15 +66,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "安裝 vpk $env:VPK_VERSION 失敗" }
           "$env:RUNNER_TEMP\vpk-tools" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
-      - name: Resolve version
-        id: ver
+      - name: Resolve build parameters
+        id: params
         shell: pwsh
+        env:
+          FEED_INPUT: ${{ inputs.feed }}
         run: |
+          # 版號：tag 與 _version.py 必須一致；正式 tag 不一致直接失敗
           $raw = Get-Content _version.py -Raw
           if ($raw -notmatch '__version__\s*=\s*"([^"]+)"') { throw "無法從 _version.py 讀取版號" }
           $fileVersion = $Matches[1]
           $version = $fileVersion
           $source = "_version.py"
+          $tag = ""
           if ($env:GITHUB_REF -like "refs/tags/v*") {
             $tag = $env:GITHUB_REF.Substring(10)
             $tagVersion = $tag.Substring(1)
@@ -72,22 +89,38 @@ jobs:
               $version = $tagVersion
               $source = $tag
             } else {
-              # 非正式版號的實驗 tag（例：v0.5.0-ci.1）：以 _version.py 為準，不擋回
+              # 非正式版號的實驗 tag（例：v0.5.0-ci.test）：以 _version.py 為準，不擋回
               Write-Host "tag $tag 不是正式版號，改以 _version.py 的 $fileVersion 打包（CI 實驗用）"
               $source = "_version.py (實驗 tag $tag)"
             }
           }
+
+          # feed：手動觸發用輸入值；tag 觸發預設 prod，實驗 tag 名含 test → 沙箱 feed
+          $feed = $env:FEED_INPUT
+          if (-not $feed) { $feed = "prod" }
+          if ($tag -and ($tag -match "(?i)test")) { $feed = "test" }
+          if ($feed -notin @("prod", "test")) { throw "feed 只支援 prod/test，收到 $feed" }
+
+          $repo = "Sid-1996/ocr-trigger-clicker"
+          if ($feed -eq "test") { $repo = "Sid-1996/ocr-trigger-clicker-release-test" }
+
           "version=$version" >> $env:GITHUB_OUTPUT
+          "feed=$feed" >> $env:GITHUB_OUTPUT
+          "repo=$repo" >> $env:GITHUB_OUTPUT
           Write-Host "建置版號: $version（來源: $source）"
+          Write-Host "更新 feed: $feed → $repo"
 
       - name: Fetch previous release (delta base) and OCR models
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILD_VERSION: ${{ steps.params.outputs.version }}
+          BUILD_REPO: ${{ steps.params.outputs.repo }}
         run: |
-          $version = "${{ steps.ver.outputs.version }}"
-          $repo = $env:REPO_SLUG
+          $version = $env:BUILD_VERSION
+          $repo = $env:BUILD_REPO
           $packId = $env:PACK_ID
+          $prodRepo = "Sid-1996/ocr-trigger-clicker"
 
           $releases = @(gh release list --repo $repo --limit 40 --json tagName,isDraft | ConvertFrom-Json)
           $latest = $null; $latestVer = $null; $prev = $null; $prevVer = $null
@@ -117,43 +150,58 @@ jobs:
           # custom_models/ 被 .gitignore 排除，但 OCR 引擎需要它（core/02_ocr_engine.py），
           # 從既有 release 的 nupkg 取回同一份模型，確保 CI 產物與本機打包一致
           if (-not (Test-Path "custom_models\chinese_cht_rec_mobile.onnx")) {
-            if (-not $latest) { throw "找不到任何 release，無法取得 custom_models" }
-            $tmp = Join-Path $env:RUNNER_TEMP "model-src"
-            New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-            $asset = "$packId-$latestVer-full.nupkg"
-            gh release download $latest --repo $repo --pattern $asset --dir $tmp --clobber
-            if ($LASTEXITCODE -ne 0) { throw "下載 $asset 以取得 custom_models 失敗" }
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $tmp $asset))
-            try {
-              New-Item -ItemType Directory -Force -Path custom_models | Out-Null
-              foreach ($e in $zip.Entries) {
-                if ($e.FullName -match 'custom_models/([^/]+)$') {
-                  [System.IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path "custom_models" $Matches[1]), $true)
+            $candidates = @($repo)
+            if ($repo -ne $prodRepo) { $candidates += $prodRepo }
+            $got = $false
+            foreach ($src in $candidates) {
+              $srcLatest = gh release list --repo $src --limit 1 --json tagName,isDraft | ConvertFrom-Json |
+                Where-Object { -not $_.isDraft -and $_.tagName -match '^v(\d+\.\d+\.\d+)$' } |
+                Select-Object -First 1
+              if (-not $srcLatest) { Write-Host "$src 沒有可用 release，略過" ; continue }
+              $srcVer = $srcLatest.tagName.Substring(1)
+              $tmp = Join-Path $env:RUNNER_TEMP "model-src"
+              New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+              $asset = "$packId-$srcVer-full.nupkg"
+              gh release download $srcLatest.tagName --repo $src --pattern $asset --dir $tmp --clobber
+              if ($LASTEXITCODE -ne 0) { Write-Host "$src 沒有 $asset，略過" ; continue }
+              Add-Type -AssemblyName System.IO.Compression.FileSystem
+              $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $tmp $asset))
+              try {
+                New-Item -ItemType Directory -Force -Path custom_models | Out-Null
+                foreach ($e in $zip.Entries) {
+                  if ($e.FullName -match 'custom_models/([^/]+)$') {
+                    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path "custom_models" $Matches[1]), $true)
+                  }
                 }
+              } finally {
+                $zip.Dispose()
               }
-            } finally {
-              $zip.Dispose()
+              if (Test-Path "custom_models\chinese_cht_rec_mobile.onnx") {
+                Write-Host "custom_models 已從 $src 的 $asset 取回"
+                $got = $true
+                break
+              }
+              Write-Host "$src 的 $asset 內沒有 custom_models，改試下一個來源"
             }
-            if (-not (Test-Path "custom_models\chinese_cht_rec_mobile.onnx")) {
-              throw "從 $asset 取回 custom_models 失敗（nupkg 內部路徑不符）"
-            }
-            Write-Host "custom_models 已從 $asset 取回"
+            if (-not $got) { throw "無法取得 custom_models（OCR 模型），中止建置" }
           }
 
       # build.py 內含 pack_velopack()（vpk pack），
       # 所以 vpk 必須先裝好；不另外再跑一次 vpk pack，避免同一份 dist 重複打包兩次
       - name: Build (PyInstaller + vpk pack)
-        run: uv run python build.py
+        shell: pwsh
         env:
           # runner 的主控台預設是 cp1252，build.py 會印中文／✓，不設 UTF-8 會 UnicodeEncodeError
           PYTHONUTF8: "1"
           PYTHONIOENCODING: "utf-8"
+          BUILD_FEED: ${{ steps.params.outputs.feed }}
+        run: uv run python build.py --feed $env:BUILD_FEED
 
       - name: Verify artifacts
         shell: pwsh
         env:
-          BUILD_VERSION: ${{ steps.ver.outputs.version }}
+          BUILD_VERSION: ${{ steps.params.outputs.version }}
+          BUILD_FEED: ${{ steps.params.outputs.feed }}
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:BUILD_VERSION
@@ -187,6 +235,18 @@ jobs:
             }
           }
           if ($missing.Count -gt 0) { throw "缺少產物: $($missing -join ', ')" }
+
+          # feed 烘入防呆：確認 dist 裡的更新位址與本次 feed 一致
+          $expected = if ($env:BUILD_FEED -eq "test") {
+            "https://github.com/Sid-1996/ocr-trigger-clicker-release-test"
+          } else {
+            "https://github.com/Sid-1996/ocr-trigger-clicker"
+          }
+          $feedFile = "dist\ocr-trigger-clicker\_internal\_update_feed.py"
+          $actual = Get-Content $feedFile -Raw
+          Write-Host "烘入的 feed 檔: $($actual.Trim())"
+          if (-not $actual.Contains($expected)) { throw "feed 烘入錯誤：期望 $expected，實際 $actual" }
+          Write-Host "OK   feed 烘入: $expected"
 
       - name: Verify Portable layout
         shell: pwsh
@@ -232,7 +292,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ocr-trigger-clicker-${{ steps.ver.outputs.version }}
+          name: ocr-trigger-clicker-${{ steps.params.outputs.version }}-${{ steps.params.outputs.feed }}
           path: Releases/
           retention-days: 7
           if-no-files-found: error
