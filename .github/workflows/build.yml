@@ -65,11 +65,17 @@ jobs:
           if ($env:GITHUB_REF -like "refs/tags/v*") {
             $tag = $env:GITHUB_REF.Substring(10)
             $tagVersion = $tag.Substring(1)
-            if ($tagVersion -ne $fileVersion) {
-              throw "tag $tag 的版號 ($tagVersion) 與 _version.py ($fileVersion) 不一致，請先 bump 版號再打 tag"
+            if ($tagVersion -match '^\d+\.\d+\.\d+$') {
+              if ($tagVersion -ne $fileVersion) {
+                throw "tag $tag 的版號 ($tagVersion) 與 _version.py ($fileVersion) 不一致，請先 bump 版號再打 tag"
+              }
+              $version = $tagVersion
+              $source = $tag
+            } else {
+              # 非正式版號的實驗 tag（例：v0.5.0-ci.1）：以 _version.py 為準，不擋回
+              Write-Host "tag $tag 不是正式版號，改以 _version.py 的 $fileVersion 打包（CI 實驗用）"
+              $source = "_version.py (實驗 tag $tag)"
             }
-            $version = $tagVersion
-            $source = $tag
           }
           "version=$version" >> $env:GITHUB_OUTPUT
           Write-Host "建置版號: $version（來源: $source）"
