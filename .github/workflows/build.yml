@@ -145,6 +145,10 @@ jobs:
       # 所以 vpk 必須先裝好；不另外再跑一次 vpk pack，避免同一份 dist 重複打包兩次
       - name: Build (PyInstaller + vpk pack)
         run: uv run python build.py
+        env:
+          # runner 的主控台預設是 cp1252，build.py 會印中文／✓，不設 UTF-8 會 UnicodeEncodeError
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
 
       - name: Verify artifacts
         shell: pwsh
