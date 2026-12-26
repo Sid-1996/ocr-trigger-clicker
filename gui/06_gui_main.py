@@ -24,6 +24,7 @@ from PyQt6.QtGui import (
     QPixmap,
     QShortcut,
 )
+from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -70,6 +71,8 @@ from i18n import T, detect_system_language, get_language, set_language
 
 _here = _base
 _GUIDE_URL = "https://sid-1996.github.io/ocr-trigger-clicker/"
+# 單一實例喚回 IPC 名稱（QLocalServer/QLocalSocket）；與 Mutex 名稱概念一致，僅本機 session 內有效
+_WAKE_SERVER_NAME = "OCRTriggerClicker.SingleInstance"
 # 啟動循環前最小化主視窗時，等候「已離開前景」的最長等待秒數。
 # showMinimized() 的前景切換由視窗管理員處理，給它一個上限避免卡住 GUI。
 _MINIMIZE_CONFIRM_TIMEOUT_SEC = 2.0
@@ -1891,8 +1894,11 @@ class MainWindow(QMainWindow):
             raise
 
         # ── 系統托盤 ──
-        _icon_path = Path(__file__).resolve().parent.parent / "icons" / "app.ico"
+        _icon_path = _base / "icons" / "app.ico"
         _app_icon = QIcon(str(_icon_path)) if _icon_path.exists() else QIcon()
+        if _app_icon.isNull():
+            # 圖示漏包/插件缺失時托盤會完全隱形且無喚回入口，畫字保底圖示確保永遠可見
+            _app_icon = self._make_fallback_tray_icon()
         self.setWindowIcon(_app_icon)
         self._tray = QSystemTrayIcon(self)
         self._tray.setIcon(_app_icon)
@@ -1906,6 +1912,7 @@ class MainWindow(QMainWindow):
         self._tray.setContextMenu(_tray_menu)
         self._tray.activated.connect(self._on_tray_activated)
         self._tray.show()
+        self._start_wake_server()
 
         # ── Global hotkeys ──
         self._apply_hotkeys()
@@ -6303,6 +6310,72 @@ class MainWindow(QMainWindow):
                 2000,
             )
 
+    @staticmethod
+    def _make_fallback_tray_icon() -> QIcon:
+        """圖示檔漏包/插件缺失時的保底托盤圖示：藍圓白字，保證托盤永遠可見可喚回。"""
+        size = 32
+        pix = QPixmap(size, size)
+        pix.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pix)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setBrush(QColor(74, 144, 217))
+        p.setPen(QPen(QColor(74, 144, 217), 1))
+        p.drawEllipse(1, 1, size - 2, size - 2)
+        font = p.font()
+        font.setPointSizeF(16.0)
+        font.setBold(True)
+        p.setFont(font)
+        p.setPen(QColor(255, 255, 255))
+        p.drawText(pix.rect(), Qt.AlignmentFlag.AlignCenter, "O")
+        p.end()
+        return QIcon(pix)
+
+    def _start_wake_server(self) -> None:
+        """啟動單實例喚回服務：第二行程連上即喚回主視窗（見 _notify_running_instance）。
+
+        啟動失敗（測試中同時存在的第二扇視窗等）只降級記錄、不阻擋啟動，
+        且不呼叫 removeServer，避免搶奪仍在運行的實例的服務名稱。
+        """
+        self._wake_server = QLocalServer(self)
+        self._wake_server.newConnection.connect(self._on_wake_new_connection)
+        if self._wake_server.listen(_WAKE_SERVER_NAME):
+            app = QApplication.instance()
+            if app is not None:
+                app.aboutToQuit.connect(self._close_wake_server)
+            return
+        logging.warning("單實例喚回服務啟動失敗: %s", self._wake_server.errorString())
+        self._wake_server.deleteLater()
+        self._wake_server = None
+
+    def _on_wake_new_connection(self) -> None:
+        server = getattr(self, "_wake_server", None)
+        if server is None:
+            return
+        while server.hasPendingConnections():
+            sock = server.nextPendingConnection()
+            sock.readyRead.connect(self._on_wake_ready_read)
+            sock.disconnected.connect(sock.deleteLater)
+
+    def _on_wake_ready_read(self) -> None:
+        # 只接受唯一的喚回訊號，不執行任何其他命令（本機其他行程連上也只能喚回視窗）
+        sock = self.sender()
+        if not isinstance(sock, QLocalSocket):
+            return
+        data = bytes(sock.readAll()).strip()
+        sock.disconnectFromServer()
+        if data == b"show":
+            self._restore_window()
+
+    def _close_wake_server(self) -> None:
+        """收尾喚回服務；冪等，未持有服務（啟動失敗的實例）不動 removal，避免誤刪他人名稱。"""
+        server = getattr(self, "_wake_server", None)
+        if server is None:
+            return
+        self._wake_server = None
+        server.close()
+        QLocalServer.removeServer(_WAKE_SERVER_NAME)
+        server.deleteLater()
+
     def _restore_window(self):
         if self.isHidden():
             self.show()
@@ -6348,6 +6421,9 @@ class MainWindow(QMainWindow):
         if self._loop:
             self._loop.stop()
         self._perf_timer.stop()
+        _close_wake = getattr(self, "_close_wake_server", None)
+        if _close_wake is not None:
+            _close_wake()
         QApplication.quit()
         return True
 
@@ -6399,6 +6475,27 @@ class _UpdateInfoDialog(QDialog):
 
         webbrowser.open(self._info.release_url)
         self.reject()
+
+
+def _notify_running_instance(timeout_ms: int = 1000) -> bool:
+    """通知已在執行的實例喚回主視窗；連線/寫入逾時或失敗回 False，由呼叫端 fallback 警告彈窗。"""
+    sock = QLocalSocket()
+    try:
+        sock.connectToServer(_WAKE_SERVER_NAME)
+        if not sock.waitForConnected(timeout_ms):
+            logging.getLogger("gui").debug("單實例喚回連線失敗: %s", sock.errorString())
+            return False
+        if sock.write(b"show\n") < 0 or not sock.waitForBytesWritten(timeout_ms):
+            logging.getLogger("gui").debug("單實例喚回寫入失敗: %s", sock.errorString())
+            return False
+        sock.disconnectFromServer()
+        sock.waitForDisconnected(250)
+        return True
+    except Exception:
+        logging.getLogger("gui").debug("單實例喚回通知例外", exc_info=True)
+        return False
+    finally:
+        sock.deleteLater()
 
 
 def _wait_exit_pid_arg(timeout_s: float = 20.0) -> None:
@@ -6540,11 +6637,16 @@ if __name__ == "__main__":
         None, False, "Local\\OCRTriggerClicker.SingleInstance"
     )
     if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
-        QMessageBox(
-            QMessageBox.Icon.Warning,
-            T("dialog.already_running.title"),
-            T("dialog.already_running.msg"),
-        ).exec()
+        # 第二份啟動：先通知背景實例喚回主視窗，通知失敗（舊版行程/逾時）才跳警告彈窗。
+        # QLocalSocket 與 QMessageBox 都需要 QApplication，此例程尚未建立者須先建立。
+        if QApplication.instance() is None:
+            _wake_app = QApplication(sys.argv)
+        if not _notify_running_instance():
+            QMessageBox(
+                QMessageBox.Icon.Warning,
+                T("dialog.already_running.title"),
+                T("dialog.already_running.msg"),
+            ).exec()
         sys.exit(0)
 
     try:

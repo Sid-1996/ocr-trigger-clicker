@@ -67,6 +67,11 @@ def main():
                 datas.append((str(f), "custom_models"))
         print(f"找到 {len(list(custom_dir.iterdir()))} 個自訂模型檔")
 
+    # 托盤圖示：--icon 只寫 exe 內嵌圖示，runtime 讀檔（gui/06_gui_main.py）需另列 datas
+    icon_file = here / "icons" / "app.ico"
+    if icon_file.exists():
+        datas.append((str(icon_file), "icons"))
+
     # 核心/ GUI 模組 ─ glob 自動掃描，不再手動維護
     for f in (here / "core").rglob("*.py"):
         if "__pycache__" in str(f):
@@ -250,6 +255,7 @@ def main():
         shutil.rmtree(here / "build", ignore_errors=True)
         slim_dist()
         verify_feed(feed_url)
+        verify_icon()
         pack_velopack()
     else:
         print("\n打包失敗")
@@ -300,6 +306,14 @@ def verify_feed(expected_url: str):
     if expected_url not in got:
         sys.exit(f"❌ 防呆失敗：烘入的 feed 與目標不符\n期望: {expected_url}\n實際: {got}")
     print(f"✓ feed 防呆通過: {expected_url}")
+
+
+def verify_icon():
+    """防呆：dist 內必須有 runtime 托盤圖示，漏包會讓托盤隱形無法喚回（issue #5）。"""
+    f = Path(__file__).parent / "dist" / "ocr-trigger-clicker" / "_internal" / "icons" / "app.ico"
+    if not f.exists():
+        sys.exit("❌ 防呆失敗：dist 內找不到 icons/app.ico（托盤圖示會隱形）")
+    print("✓ 圖示防呆通過: icons/app.ico")
 
 
 def _read_version(here: Path) -> str:
