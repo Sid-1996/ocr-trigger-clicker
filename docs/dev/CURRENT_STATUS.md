@@ -81,12 +81,12 @@
 | 關卡 | 狀態 | 備註 |
 |---|---|---|
 | `ruff check` | ✅ All checks passed | exit 0 |
-| 完整 pytest | ✅ 1828 passed, 13 skipped | 2026-11-12 本次重跑，exit 0；含 i18n 三語測試；13 skipped 為真實整合測試（需 `OTC_RUN_INPUT_INTEGRATION=1` 桌面執行） |
+| 完整 pytest | ✅ 1968 passed, 13 skipped | 2026-12-27 v0.5.0 發版建置時重跑，exit 0；含 i18n 三語測試；13 skipped 為真實整合測試（需 `OTC_RUN_INPUT_INTEGRATION=1` 桌面執行） |
 | `git diff --check` | ✅ exit 0 | 僅既有 LF→CRLF warning |
 | core self-check（4 檔） | ✅ 全 exit=0 | `03_pynput_input`／`05_main_loop`／`16_bg_input`／`18_frida_bg` |
 | 座標校正 `--self-check` | ✅ passed | |
 | 座標校正 `--diagnose` | ✅ 通過 | 三模式截圖／OCR／座標路由全部符合預期 |
-| 座標校正 `--e2e` | ✅ 6/6 通過 | 三模式 × 有框／無框，最大偏差 0px |
+| 座標校正 `--e2e` | ✅ 6/6 通過 | 三模式 × 有框／無框，最大偏差 0px（2026-11-12 記錄；12 月的座標契約修正僅以 pytest 覆蓋，未重跑 e2e 矩陣） |
 | i18n 三語齊 | ✅ zh_TW / en / ja 新 key 同步 | |
 
 ## 本次完成（E2／P2 階段）
