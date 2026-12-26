@@ -1,0 +1,187 @@
+name: build-windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PACK_ID: OCRTriggerClicker
+  VPK_VERSION: "1.2.161"
+  REPO_SLUG: Sid-1996/ocr-trigger-clicker
+
+jobs:
+  build:
+    name: PyInstaller + Velopack (windows)
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # 需要 .git：_version.py::build_id() 會跑 git rev-parse 取短雜湊
+          fetch-depth: 0
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          # 對齊 pyproject.toml 的 requires-python = ">=3.13,<3.14"
+          python-version: "3.13"
+
+      - name: Setup uv (with cache)
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Install vpk (dotnet tool, pinned version)
+        shell: pwsh
+        run: |
+          dotnet tool install --tool-path "$env:RUNNER_TEMP\vpk-tools" vpk --version $env:VPK_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "安裝 vpk $env:VPK_VERSION 失敗" }
+          "$env:RUNNER_TEMP\vpk-tools" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          $raw = Get-Content _version.py -Raw
+          if ($raw -notmatch '__version__\s*=\s*"([^"]+)"') { throw "無法從 _version.py 讀取版號" }
+          $fileVersion = $Matches[1]
+          $version = $fileVersion
+          $source = "_version.py"
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $tag = $env:GITHUB_REF.Substring(10)
+            $tagVersion = $tag.Substring(1)
+            if ($tagVersion -ne $fileVersion) {
+              throw "tag $tag 的版號 ($tagVersion) 與 _version.py ($fileVersion) 不一致，請先 bump 版號再打 tag"
+            }
+            $version = $tagVersion
+            $source = $tag
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "建置版號: $version（來源: $source）"
+
+      - name: Fetch previous release (delta base) and OCR models
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ steps.ver.outputs.version }}"
+          $repo = $env:REPO_SLUG
+          $packId = $env:PACK_ID
+
+          $releases = @(gh release list --repo $repo --limit 40 --json tagName,isDraft | ConvertFrom-Json)
+          $latest = $null; $latestVer = $null; $prev = $null; $prevVer = $null
+          foreach ($r in $releases) {
+            if ($r.isDraft) { continue }
+            if ($r.tagName -notmatch '^v(\d+\.\d+\.\d+)$') { continue }
+            $v = $Matches[1]
+            if ($null -eq $latestVer -or [version]$v -gt [version]$latestVer) { $latestVer = $v; $latest = $r.tagName }
+            if ([version]$v -lt [version]$version) {
+              if ($null -eq $prevVer -or [version]$v -gt [version]$prevVer) { $prevVer = $v; $prev = $r.tagName }
+            }
+          }
+          Write-Host "最新 release: $latest ($latestVer)"
+
+          # delta 基準：只有比本次版號舊的 release 才能當基準，
+          # 同版號會讓 vpk pack 以「equal or greater version」硬失敗
+          if ($prev) {
+            $asset = "$packId-$prevVer-full.nupkg"
+            New-Item -ItemType Directory -Force -Path Releases | Out-Null
+            gh release download $prev --repo $repo --pattern $asset --dir Releases --clobber
+            if ($LASTEXITCODE -ne 0) { throw "下載 delta 基準 $asset 失敗" }
+            Write-Host "delta 基準已下載: $asset"
+          } else {
+            Write-Host "沒有比 $version 更舊的 release，本次不產生 delta（僅完整包）"
+          }
+
+          # custom_models/ 被 .gitignore 排除，但 OCR 引擎需要它（core/02_ocr_engine.py），
+          # 從既有 release 的 nupkg 取回同一份模型，確保 CI 產物與本機打包一致
+          if (-not (Test-Path "custom_models\chinese_cht_rec_mobile.onnx")) {
+            if (-not $latest) { throw "找不到任何 release，無法取得 custom_models" }
+            $tmp = Join-Path $env:RUNNER_TEMP "model-src"
+            New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+            $asset = "$packId-$latestVer-full.nupkg"
+            gh release download $latest --repo $repo --pattern $asset --dir $tmp --clobber
+            if ($LASTEXITCODE -ne 0) { throw "下載 $asset 以取得 custom_models 失敗" }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $tmp $asset))
+            try {
+              New-Item -ItemType Directory -Force -Path custom_models | Out-Null
+              foreach ($e in $zip.Entries) {
+                if ($e.FullName -match 'custom_models/([^/]+)$') {
+                  [System.IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path "custom_models" $Matches[1]), $true)
+                }
+              }
+            } finally {
+              $zip.Dispose()
+            }
+            if (-not (Test-Path "custom_models\chinese_cht_rec_mobile.onnx")) {
+              throw "從 $asset 取回 custom_models 失敗（nupkg 內部路徑不符）"
+            }
+            Write-Host "custom_models 已從 $asset 取回"
+          }
+
+      # build.py 內含 pack_velopack()（vpk pack），
+      # 所以 vpk 必須先裝好；不另外再跑一次 vpk pack，避免同一份 dist 重複打包兩次
+      - name: Build (PyInstaller + vpk pack)
+        run: uv run python build.py
+
+      - name: Verify artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-ChildItem Releases -File | Select-Object Name, Length | Format-Table -AutoSize | Out-String -Width 200
+          $checks = @(
+            @{ Name = "Setup.exe"; Path = "Releases\Setup.exe" },
+            @{ Name = "Portable zip"; Path = (Get-ChildItem Releases -Filter "*Portable*.zip" | Select-Object -First 1).FullName },
+            @{ Name = "full nupkg"; Path = (Get-ChildItem Releases -Filter "*-full.nupkg" | Select-Object -First 1).FullName },
+            @{ Name = "releases.win.json"; Path = "Releases\releases.win.json" },
+            @{ Name = "dist app.ico"; Path = "dist\ocr-trigger-clicker\_internal\icons\app.ico" },
+            @{ Name = "dist custom model"; Path = "dist\ocr-trigger-clicker\_internal\custom_models\chinese_cht_rec_mobile.onnx" }
+          )
+          $missing = @()
+          foreach ($c in $checks) {
+            if ($c.Path -and (Test-Path $c.Path)) {
+              Write-Host "OK   $($c.Name): $($c.Path)"
+            } else {
+              Write-Host "FAIL $($c.Name): $($c.Path)"
+              $missing += $c.Name
+            }
+          }
+          if ($missing.Count -gt 0) { throw "缺少產物: $($missing -join ', ')" }
+
+      - name: Compute SHA256
+        shell: pwsh
+        run: |
+          $out = "Releases\SHA256SUMS.txt"
+          Remove-Item $out -ErrorAction SilentlyContinue
+          Get-ChildItem Releases -File |
+            Where-Object { $_.Extension -in ".exe", ".zip", ".nupkg", ".json" } |
+            ForEach-Object {
+              $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+              "$hash  $($_.Name)" | Tee-Object -FilePath $out -Append
+            }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocr-trigger-clicker-${{ steps.ver.outputs.version }}
+          path: Releases/
+          retention-days: 7
+          if-no-files-found: error
+          # 產物本身已是壓縮檔，再壓縮只會浪費時間
+          compression-level: 0
