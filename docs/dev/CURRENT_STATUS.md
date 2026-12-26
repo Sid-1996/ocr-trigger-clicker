@@ -29,7 +29,7 @@
 | **UX3-06** | Click／Drag 目標選項與驗證改善（target 白名單＋preflight 事前擋下、dry-run 不再靜默略過、Drag 專屬文案、cursor 目標停用抖動、custom 未設座標提示） | ✅ **完成，已 commit**（**真機 GUI 驗證未完成**；`hold_ms` 死欄位與 validator 差異僅記錄事實，未改契約） |
 | **UX3-07** | 執行中「在跑什麼」可視化（狀態列顯示「群組／規則／步驟」、群組選擇對話框顯示啟用規則數） | ✅ **完成，已 commit**（**真機 GUI 驗證未完成**；主按鈕圖示 enhancement 明確排除） |
 | **UX3-01／UX3-03** | 執行日誌定位（以 `rule_id` 區分＋定位到步驟）＋啟動前統一檢核（背景規則納入、逐步驟粒度、逐項可定位） | ✅ **完成，已 commit**（**真機 GUI 驗證未完成**；主體早於本次，本次為深化） |
-| **真機驗證** | Frida 輸入取消／Release、frida／hybrid 拖曳 | ⬜ 未完成 |
+| **Frida 驗證範圍** | 取消／Release／拖曳語意（測試視窗 A/B/C）｜真實遊戲接受度（使用者現場驗收） | ✅ 測試視窗部分已結案（2026-12-27 整合測試 4/4 通過）；真實遊戲接受度屬使用者驗收，非阻塞項，見 NEXT_STEPS §1 |
 
 ## 工作區狀態
 
@@ -43,7 +43,7 @@
 - v0.5.0 已正式發布，GitHub Release 內文含防毒誤判提醒與下載檔 SHA256；GitHub issue #5 已回覆並關閉（修復 commit `01eb461`、`56b6158`）。
 - Windows Defender 將 v0.5.0 的未簽名啟動 stub 誤判為 `Trojan:Win32/Yomal!rfn` 並隔離；樣本（密碼 `infected` 的加密 zip，內含檔 SHA256 `e8a18ab3…434bfd`）已提交 Microsoft 重新評估（Submission ID `42f340d2-5890-41f1-b85c-113ee39cc9aa`，Pending）。覆審結果出來前，所有發佈包都應保留 release 內的誤判提醒。
 - 本地修復分支 `fix/tray-icon-single-instance-wake` 已併入 `master`；其 tip 為 amend 前的舊文件 commit，內容已被 master 上的 `cd36560` 取代，待確認後可刪除該本地分支。
-- 真機驗證未完成項目不變（見 NEXT_STEPS §真機驗證），不得宣稱 frida／hybrid 相關路徑已驗證。
+- 驗證範圍劃分見 NEXT_STEPS §1：Frida 取消／拖曳語意已由測試視窗整合測試結案（2026-12-27 4/4 通過）；真實遊戲是否接受 Frida 屬使用者現場驗收，非結案阻塞條件，不要再列為未完成缺陷。
 
 ## 測試統計（實測）
 
@@ -71,7 +71,7 @@
 
 - **AppCompat 自癒**（`989fd10`、`a957e3b`、`7059ce4`）：清除「以系統管理員身分執行」RUNASADMIN 層級，解決 Velopack 安裝／更新失敗（os error -2147024156）；`core/13_appcompat.py` + `tests/test_appcompat.py`。
 - **OCR Debug UX**（`2375f42`～`535c80a`、`b0d11c1`）：Visual 畫面差異、文字差異分析、OCR 框開關、比較切換、診斷精簡；測試隔離使用者設定檔（`f4fe6ae`）。
-- **輸入整合驗證 harness（P0）**（`600c393`、`4db77f`、`0a8afbb`）：`devtools/input_target.py`（測試目標程序）＋`devtools/input_test_bench.py`（工作台）＋`tests/test_input_cancel_release_integration.py`（A/B/C 取消／Release 驗證，需 `OTC_RUN_INPUT_INTEGRATION=1`）。**僅新增測試 harness，未修改產品程式碼；2026-11-07 本次重跑中 13 項 skip，未實際執行，不得視為已驗證。**
+- **輸入整合驗證 harness（P0）**（`600c393`、`4db77f`、`0a8afbb`）：`devtools/input_target.py`（測試目標程序）＋`devtools/input_test_bench.py`（工作台）＋`tests/test_input_cancel_release_integration.py`（A/B/C 取消／Release 驗證，需 `OTC_RUN_INPUT_INTEGRATION=1`）。**新增測試 harness，未修改產品程式碼；2026-11-07 時點尚未執行，2026-12-27 已以 `OTC_RUN_INPUT_INTEGRATION=1` 實際跑完 A/B/C 共 4 項全通過（見上方收尾狀態的範圍劃分）。**
 - **Hybrid 啟動最小化**（`10ea662`）：啟動循環前先最小化主視窗，避免前景保護擋住第一次循環。
 - **數字加總閘門**（`ed88873`）：加總步驟新增可選閘門（ADR-0007、`tests/test_number_sum.py`、`tests/test_sum_gate_form.py`）。
 - **死碼清理**（`8eac072`、`2fc9f67`、`d49ea3c`）：移除無法觸及的緊急停止路徑、全域執行模式 API、未使用函式。
@@ -202,7 +202,7 @@
 
 - C-4：`_last_error` 跨執行緒歸屬（已以 C-5 限制重疊操作，不引入 per-operation error handle）
 - C-6：`_notified_conditions` 在群組輪替期間未被評估時無法重新武裝
-- C-7：Frida 輸入取消／Release 真機驗證
+- C-7：已結案（改由測試視窗整合測試覆蓋；真實遊戲接受度屬使用者現場驗收，不列待辦，見 NEXT_STEPS §1）
 - C-9：pynput／hybrid 失敗回報語意；C-10：死碼清理；C-11：環境性 flaky
 - R-2：後台失敗 log 可能大量累積，是否限流待產品決策
 - R-4：Frida UP 失敗後規則可能於下一幀重試

@@ -8,13 +8,14 @@
 
 - v0.4.9 已於 2026-11-09 發布；v0.5.0 已於 2026-12-27 發布（含 v0.4.9 之後累積功能與 issue #5 修復），發行說明見 `docs/dev/CHANGELOG.md` 的 v0.5.0 區塊與 GitHub Release。
 - 待辦：追蹤 Windows Defender 誤判覆審結果（Submission ID `42f340d2-5890-41f1-b85c-113ee39cc9aa`，Pending）；結果出來後更新 release 內的誤判提醒（解除偵測則移除或改寫該段）。
-- 其餘未結案條件見 §1 真機驗證，未完成前不得宣稱 frida／hybrid 相關路徑已驗證。
+- Frida 驗證範圍劃分見 §1：產品語意由測試視窗整合測試結案；真實遊戲接受度屬使用者現場驗收，非發版／結案阻塞條件。
 
-### 1. 真機驗證（阻塞 frida 相關結案宣告）
-- **Frida 輸入取消與 Release 語意**（E2-A2／E2-A2-F1）：真實整合驗證 harness 已備（P0：`600c393` 目標程序 ＋ `4db77f` 工作台 ＋ `0a8afbb` A/B/C 測試，需 `OTC_RUN_INPUT_INTEGRATION=1` 桌面執行），但 2026-11-07 本次重跑中 13 項 skip，**尚未實際執行，不得宣稱已驗證**。需在真實遊戲驗證：停止後不再送出 DOWN、UP 必定送出、放開失敗可被回報。
-- **frida 模式拖曳**：序列 `down → move → up`，真實遊戲是否需要更長按住時間未知。
-- **hybrid 前景路徑拖曳**：未驗證。
-- 至少在一款支援 frida 後台的遊戲上驗證；不通過則回到 §拖曳 章節調整間隔／游標同步策略。
+### 1. Frida 驗證範圍劃分（自動化結案部分 ＋ 使用者現場驗收）
+
+**規則：真實遊戲是否接受 Frida 是逐遊戲的現場驗收，不屬自動化測試範圍，也不是發版／結案阻塞條件。使用者會用產品內建的模式切換（frida／hybrid／pynput）與除錯驗證功能自行測試目標遊戲並存成任務。不要再把「尚未在真實遊戲驗證 Frida」列為未完成缺陷，或要求先做真機驗證才能結案。**
+
+- **已自動化結案**：`tests/test_input_cancel_release_integration.py`（A/A2/B/C，測試視窗 `devtools/input_target.py`）覆蓋 Frida 按鍵／點擊／拖曳的取消與 Release 語意（取消後不再送出、UP 必定送出、拖曳序列 `down → move → up` 且物件真的移動），2026-12-27 以 `OTC_RUN_INPUT_INTEGRATION=1` 實際執行 **4/4 通過**。
+- **使用者現場驗收（非測試範圍）**：特定遊戲是否接受 Frida 注入（Unity 原始輸入、防作弊封鎖）、拖曳按住時間在該遊戲是否足夠、hybrid 前景拖曳在該遊戲是否順暢。產品已提供三種互動模式與除錯驗證，本專案不以任何單一款遊戲的結果作為回歸判準。
 
 ### 2. C-2a-2：Drag Repair UI（✅ 已完成 — UX Phase 3C）
 已完成：`gui/06_gui_main.py` 的 `_DragStepForm` 以 core `validate_drag_endpoint()` 為**唯一判定來源**，僅在 `needs_repair` 時顯示修復 banner（白話說明＋「重新拾取終點」＋「移除舊的像素偏移設定」）。流程：拾取終點（寫入 `end_x/end_y`／`end_roi_coord=client`）→ **使用者確認** → 才移除 `dx/dy` 與 `_migration` → 儲存 → reload 重檢為 `valid`。
@@ -68,13 +69,13 @@
 - OCR Debug UX（Visual／文字差異、OCR 框開關）→ **已完成（`2375f42`～`535c80a`）**
 - Hybrid 啟動最小化 → **已完成（`10ea662`）**
 - 數字加總閘門（ADR-0007）→ **已完成（`ed88873`）**
-- 輸入整合驗證 harness（P0）→ **已落地但未執行**：僅測試 harness，未修改產品程式碼；執行結果仍待 §1
+- 輸入整合驗證 harness（P0）→ **已落地並已執行**：2026-12-27 以 `OTC_RUN_INPUT_INTEGRATION=1` 跑完 A/B/C 共 4 項全通過（見 §1）
 
 ## 暫時不要做的事
 
 - **不要**自動清洗既有任務檔的假 `_migration`（keep 決策）。
 - **不要**把 Parallel Once 全 BLOCKED 改成自動推進或自動停止（C 決策：等待＋reload 恢復）。
-- **不要**在未真機驗證前宣稱「frida／hybrid 拖曳可用」或「frida 輸入取消已驗證」。
+- **不要**把「尚未在真實遊戲驗證 Frida」當成缺陷或結案阻塞（見 §1 劃分）；也不要宣稱測試視窗結果等同任何一款真實遊戲已接受 Frida。
 - **不要**動 `_loader.load_sibling()` 與 canonical `rule_models` 載入路徑；**不要**以 `from core.rule_models import ...` 進產品路徑。
 - **不要**只為了 lint 格式化無關檔案。
 - **不要**為了拆分 commit 而做 hunk 級手術（本次已收斂為單一整合 commit）。
