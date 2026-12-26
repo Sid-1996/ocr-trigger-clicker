@@ -326,6 +326,32 @@ uv run python sim_task.py --self-check                  # 只驗統計邏輯（�
 - Draft 冒煙測試（下載 Setup.exe 安裝）→ GitHub 頁面按「Publish release」
 - Draft 期間 stable 使用者看不到任何東西；有問題 → `-Force` 重發
 
+### CI 自動打包（GitHub Actions）
+
+`.github/workflows/build.yml`：在 windows-latest 上跑完整打包（PyInstaller → vpk pack），
+產物只上傳成 workflow artifact（保留 7 天），**不上傳 Release、不發佈**。
+
+**觸發方式**
+- 手動：Actions 頁面按「Run workflow」，可選更新 feed（`prod` 正式庫 / `test` 沙箱庫）
+- 自動：推 tag `v*.*.*`（正式版號才會跑，預設 prod feed）
+- 實驗 tag（名稱含 `test`）會自動走 test feed，供打靶用；**用完必須刪掉**
+  （`git push origin --delete <tag>`），別讓雜 tag 留在倉庫
+
+**規則**
+1. **tag 版號必須與 `_version.py` 的 `__version__` 一致**，不一致直接失敗（避免產物版號與程式內版號不同）
+   - 非 `X.Y.Z` 的實驗 tag 以 `_version.py` 為準，不擋回
+2. **Python patch 版釘死 3.13.15**：runner 預設會漂移（3.13.17 → 3.13.18…），
+   每漂移一次產物雜湊就變一次，簽章與重現性都會受影響
+3. **`custom_models/` 從既有 release 的 full nupkg 取回**：該目錄被 gitignore，
+   但 OCR 引擎（`core/02_ocr_engine.py`）需要它；CI 自動從同 feed 的倉庫抓回同一份模型
+4. **delta 基準取自同 feed 倉庫**較舊版的 full nupkg（版本必須比本次舊，否則 vpk 直接失敗）
+5. vpk 版本寫死 `1.2.161`（dotnet tool），套件版本鎖 `uv.lock`（`uv sync --frozen`）
+
+**分工（重要）**
+- CI 只負責「打包 + 驗證 + 產物」，發佈仍走本機 `release.ps1`（版本 bump、tag、upload、Draft）
+- 本機打包保留為備援（CI 掛掉或 SignPath 審核未過時仍能出包）
+- 日後 SignPath 簽章接在 CI 這一側（SignPath 只簽 CI 產出的檔案），簽完再由本機或 CI 上傳 Release
+
 ### Delta Update
 
 Velopack 內建處理：`vpk download github` 取回前版後，`vpk pack` 自動產生 delta nupkg；
