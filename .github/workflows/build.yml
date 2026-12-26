@@ -152,11 +152,25 @@ jobs:
 
       - name: Verify artifacts
         shell: pwsh
+        env:
+          BUILD_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
+          $version = $env:BUILD_VERSION
+          $packId = $env:PACK_ID
+
+          # delta 基準（舊版 nupkg）是打包輸入，不是本次產物，移出 Releases 免得混進 artifact
+          New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP "delta-base") | Out-Null
+          Get-ChildItem Releases -Filter "*.nupkg" |
+            Where-Object { $_.Name -notin @("$packId-$version-full.nupkg", "$packId-$version-delta.nupkg") } |
+            ForEach-Object {
+              Move-Item $_.FullName (Join-Path $env:RUNNER_TEMP "delta-base") -Force
+              Write-Host "移出 delta 基準: $($_.Name)"
+            }
+
           Get-ChildItem Releases -File | Select-Object Name, Length | Format-Table -AutoSize | Out-String -Width 200
           $checks = @(
-            @{ Name = "Setup.exe"; Path = "Releases\Setup.exe" },
+            @{ Name = "Setup.exe"; Path = (Get-ChildItem Releases -Filter "*Setup.exe" | Select-Object -First 1).FullName },
             @{ Name = "Portable zip"; Path = (Get-ChildItem Releases -Filter "*Portable*.zip" | Select-Object -First 1).FullName },
             @{ Name = "full nupkg"; Path = (Get-ChildItem Releases -Filter "*-full.nupkg" | Select-Object -First 1).FullName },
             @{ Name = "releases.win.json"; Path = "Releases\releases.win.json" },
