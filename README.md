@@ -111,6 +111,17 @@
 
 ---
 
+## 程式碼簽章政策 Code Signing Policy
+
+**Free code signing provided by SignPath.io, certificate by SignPath Foundation**
+
+- **建置與簽章流程**：所有發佈用的執行檔都由本專案的 [GitHub Actions 建置流程](.github/workflows/build.yml) 建置；建置完成後必須經過**人工核准**，才會交由 SignPath 簽章，簽章完成後才對外發佈。簽章只作用在 CI 產出的檔案上。
+- **核准角色**：本專案為單人維護，Authors、Reviewers、Approvers 皆為 [Sid-1996](https://github.com/Sid-1996)。
+- **隱私**：本程式**不會收集、也不會傳輸任何使用者資料**，沒有遙測、沒有帳號、沒有任何背景回報。程式本身唯一對外的連線是自動更新檢查（向 GitHub Releases 查詢是否有新版本）；任務 JSON 是純文字檔，只含規則本身與目標視窗名稱、互動模式等任務資訊，不含帳號等機密資料。
+- **目前狀態**：SignPath Foundation 免費簽章**正在申請審核中，尚未啟用**。在正式啟用前，下載的安裝檔仍為未簽章版本，部分防毒軟體（例如 Windows Defender）可能誤判並隔離。
+
+---
+
 <details>
 <summary><strong>📖 更多資訊</strong></summary>
 
