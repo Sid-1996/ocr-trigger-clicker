@@ -270,6 +270,37 @@ def test_tray_menu_quit_saves_geometry(real_mainwindow, monkeypatch):
     }
 
 
+def test_quit_close_event_accepts_without_background_message(real_mainwindow, monkeypatch):
+    """真退出（QApplication.quit 派發 closeEvent）不得再跳「已縮到背景」通知。"""
+    win = real_mainwindow
+    _write_config(win, {"close_behavior": "tray", "show_close_confirm": False})
+    win._rule_config_ctrl.reset_cache()
+    messages = []
+    monkeypatch.setattr(
+        type(win._tray),
+        "showMessage",
+        lambda *args, **kwargs: messages.append((args, kwargs)),
+    )
+
+    assert win._quit_app() is True
+    assert win._quitting is True
+
+    class _FakeEvent:
+        def __init__(self):
+            self.accepted = None
+
+        def accept(self):
+            self.accepted = True
+
+        def ignore(self):
+            self.accepted = False
+
+    event = _FakeEvent()
+    win.closeEvent(event)  # 模擬 QApplication.quit() 派發的關閉事件
+    assert event.accepted is True
+    assert messages == []
+
+
 # ── 最大化還原迴歸（c70ded2 缺陷：最大化時保存未用 normalGeometry）────
 # offscreen 說明：最大化矩形為 796x796；標題列「還原」以 showNormal() 模擬，
 # 真正的 Windows WM 還原行為仍需真機驗證（見交付報告）。

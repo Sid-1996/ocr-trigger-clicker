@@ -5857,6 +5857,7 @@ class MainWindow(QMainWindow):
         ret = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, None, None, 1)
         if ret > 32:
             self._stop_loop()
+            self._quitting = True
             QApplication.quit()
         else:
             # UAC 被取消或非管理者帳戶：給回饋，不做任何變動
@@ -6245,6 +6246,7 @@ class MainWindow(QMainWindow):
         config["just_updated"] = getattr(self, "_pending_update_ver", "")
         self._save_config(config)
         self._downloading = False
+        self._quitting = True
         QApplication.quit()
         os._exit(0)
 
@@ -6267,6 +6269,10 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         self._save_window_geometry()
+        if getattr(self, "_quitting", False):
+            # 真退出途中（QApplication.quit 派發的 closeEvent）不走確認框/托盤分支，免誤跳背景通知
+            event.accept()
+            return
         self._rule_config_ctrl.reset_cache()
         config = self._load_config()
         behavior = config.get("close_behavior", "tray")
@@ -6424,6 +6430,7 @@ class MainWindow(QMainWindow):
         _close_wake = getattr(self, "_close_wake_server", None)
         if _close_wake is not None:
             _close_wake()
+        self._quitting = True
         QApplication.quit()
         return True
 
