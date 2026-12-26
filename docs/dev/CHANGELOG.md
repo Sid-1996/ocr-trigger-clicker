@@ -4,6 +4,12 @@
 
 **請下載 OCRTriggerClicker-win-Setup.exe**，安裝後自動更新；使用可攜版請改下載 OCRTriggerClicker-win-Portable.zip。
 
+> **⚠️ 防毒軟體可能誤判隔離**：v0.5.0 的安裝檔與可攜版啟動程式沒有程式碼簽名，目前會被部分防毒軟體（包含 Windows Defender，偵測名稱 `Trojan:Win32/Yomal!rfn`）誤判為惡意程式並隔離。這是誤判，程式本體與 GitHub 原始碼相同，作者已將樣本提交 Microsoft 重新評估，防毒定義更新後通常會自動解除偵測。
+>
+> **不想等待、或不想跟防毒軟體周旋**，可改用原始碼執行，程式碼完全公開可稽核：先安裝 [uv](https://docs.astral.sh/uv/) 套件管理工具，下載原始碼後執行 `uv run python gui/06_gui_main.py` 即可（首次執行會自動安裝所需套件）；或稍後等防毒定義更新再重新下載安裝。
+>
+> 下載後可先核對 SHA256 是否相符：`OCRTriggerClicker-win-Setup.exe` = `7b018edfb921a5e5c05ee53d1af7ed579792007b9351867d6464f34e1899139a`；`OCRTriggerClicker-win-Portable.zip` = `2f835a582263bea7cef84445d996beb927564b24584f1217afc50649e32770ea`。
+
 ### 問題修復
 
 - **縮到系統托盤後圖示終於看得到**：先前程式縮進右下角系統托盤後圖示會隱形，只能去工作管理員結束程式；現在圖示會正常顯示，雙擊就能叫回視窗。就算圖示檔出了問題，程式也會自動換上備用圖示，不會再隱形到找不著。
