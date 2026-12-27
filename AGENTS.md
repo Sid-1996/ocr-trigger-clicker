@@ -349,8 +349,9 @@ uv run python sim_task.py --self-check                  # 只驗統計邏輯（�
 
 **分工（重要）**
 - CI 只負責「打包 + 驗證 + 產物」，發佈仍走本機 `release.ps1`（版本 bump、tag、upload、Draft）
-- 本機打包保留為備援（CI 掛掉或 SignPath 審核未過時仍能出包）
-- 日後 SignPath 簽章接在 CI 這一側（SignPath 只簽 CI 產出的檔案），簽完再由本機或 CI 上傳 Release
+- 本機打包保留為備援（CI 掛掉時仍能出包）
+- **目前所有發佈包皆未簽章**：SignPath Foundation 免費簽章申請已於 2026-12-27 遭拒（理由與程式品質無關，為當時專案的公開能見度訊號不足）；README 的 Code Signing Policy 已改為誠實版，不再寫「審核中／尚未啟用」。
+- 日後若再次申請並取得簽章，簽章只作用在 CI 產出的檔案上，簽完再由本機或 CI 上傳 Release
 
 ### Delta Update
 

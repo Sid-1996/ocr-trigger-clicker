@@ -1,5 +1,9 @@
 
 
+## [Unreleased]
+
+> **ℹ 關於程式碼簽章**：目前發行版**尚未取得程式碼簽章**。作者曾申請 SignPath Foundation 免費簽章，已於 2026-12-27 遭拒——理由是專案當時的公開能見度訊號不足，**不是程式品質問題**；待專案更成熟、能見度提升後會再申請一次。在此之前，下載的安裝檔仍可能被部分防毒軟體（例如 Windows Defender）誤判隔離。
+
 ## [v0.5.0] - 2026-12-27
 
 **請下載 OCRTriggerClicker-win-Setup.exe**，安裝後自動更新；使用可攜版請改下載 OCRTriggerClicker-win-Portable.zip。
