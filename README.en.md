@@ -113,12 +113,10 @@ This tool is intended for personal automation of repetitive operations. Before u
 
 ## Code Signing Policy
 
-**Free code signing provided by SignPath.io, certificate by SignPath Foundation**
-
-- **How builds get signed**: every executable we publish is built by this project's [GitHub Actions build workflow](.github/workflows/build.yml). A finished build must be **approved by a human** before it is handed over to SignPath for signing, and only signed artifacts are published. Signing only ever applies to files produced by CI.
+- **How builds get published**: every executable we publish is built by this project's [GitHub Actions build workflow](.github/workflows/build.yml). A finished build must be **approved by a human** before it is published. Signing — if it is ever obtained — only ever applies to files produced by CI.
 - **Approval roles**: this is a one-person project — Authors, Reviewers and Approvers are all [Sid-1996](https://github.com/Sid-1996).
 - **Privacy**: the app **does not collect and does not transmit any user data** — no telemetry, no accounts, no background reporting. The only outbound connection the app itself makes is the automatic update check (it asks GitHub Releases whether a newer version exists); task JSON files are plain text holding only the rules plus task info such as the target window title and interaction mode, never credentials.
-- **Current status**: the free SignPath Foundation certificate is **under review and not enabled yet**. Until it is enabled, downloaded installers stay unsigned and may be flagged and quarantined by some antivirus software (including Windows Defender).
+- **Current status**: **the current release is not code-signed**. Our application for the free SignPath Foundation certificate was **rejected on 2026-12-27**; the reason was **not a quality issue** but insufficient public-visibility signal for the project at that time. We welcome reapplying once the project is more established. Until then, downloaded installers stay unsigned and may be flagged and quarantined by some antivirus software (including Windows Defender).
 
 ---
 
