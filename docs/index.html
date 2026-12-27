@@ -33,6 +33,20 @@
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "TWD" }
 }
 </script>
+<link rel="alternate" hreflang="zh-TW" href="https://sid-1996.github.io/ocr-trigger-clicker/">
+<link rel="alternate" hreflang="en" href="https://sid-1996.github.io/ocr-trigger-clicker/index.en.html">
+<script>
+(function () {
+  var KEY = 'otc_site_lang';
+  var stored = null;
+  try { stored = localStorage.getItem(KEY); } catch (e) {}
+  if (stored === 'zh' || stored === 'en') return;
+  if (/(^|\/)index\.en\.html$/.test(location.pathname)) return;
+  var lang = (navigator.language || navigator.userLanguage || 'zh-TW').toLowerCase();
+  var pref = lang.indexOf('zh') === 0 ? 'zh' : 'en';
+  if (pref === 'en') location.replace('index.en.html');
+})();
+</script>
 <style>
   :root {
     --bg-primary: #0d1117;
@@ -413,6 +427,7 @@
       <li><a href="#gametasks">遊戲任務</a></li>
       <li><a href="#download">下載</a></li>
       <li><a href="https://github.com/Sid-1996/ocr-trigger-clicker" target="_blank">GitHub</a></li>
+      <li><a href="index.en.html" class="lang-switch" data-set-lang="en" hreflang="en" title="Switch to English">EN</a></li>
     </ul>
   </div>
 </nav>
@@ -1029,6 +1044,7 @@
       <a href="https://github.com/Sid-1996/ocr-trigger-clicker/discussions" target="_blank">Discussions</a>
       <a href="starsavior.html">StarSavior 任務</a>
       <a href="https://github.com/Sid-1996/ocr-trigger-clicker/blob/master/LICENSE" target="_blank">License</a>
+      <a href="index.en.html" class="lang-switch" data-set-lang="en" hreflang="en" title="Switch to English">EN</a>
     </div>
     <p style="max-width:720px;margin:0 auto 0.8rem;font-size:0.78rem;color:var(--text-muted);line-height:1.6;">⚠️ 免責聲明：本工具僅供個人自動化重複操作使用。使用前請自行確認符合目標遊戲／軟體的服務條款與所在地法規；因使用本工具而導致的帳號風險、損失或第三方爭議，作者與貢獻者概不負責。</p>
     <p>&copy; 2024–2026 Sid · Released under the AGPLv3 License</p>
@@ -1046,6 +1062,12 @@
 </div>
 
 <script>
+// ── 語言選擇記憶：使用者手動切換過語言後，自動跳轉不再打斷 ──
+document.addEventListener('click', function (e) {
+  var el = e.target.closest ? e.target.closest('[data-set-lang]') : null;
+  if (!el) return;
+  try { localStorage.setItem('otc_site_lang', el.getAttribute('data-set-lang')); } catch (err) {}
+});
 // ── Dynamic version ──
 fetch('https://raw.githubusercontent.com/Sid-1996/ocr-trigger-clicker/master/_version.py')
   .then(function(r) { return r.text(); })

@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OCR Trigger Clicker — No-Code Game Automation Tool | Auto-Click for Everyday Players</title>
+<meta name="description" content="OCR Trigger Clicker is a no-code game automation tool for everyday players: double-click the text on screen to build a rule, or detect the screen by text/image and auto-click and auto-press keys. Record your clicks once and let it turn into a rule. Supports Traditional Chinese / English / Japanese interfaces, three interaction modes (foreground / background / hybrid), cross-resolution reuse, task sharing, Windows 10/11 installer with auto-update.">
+<meta name="keywords" content="OCR,text recognition,auto click,screen detection,Windows tool,portable,RapidOCR,game script tool,game automation,daily task automation,no-code,game script,StarSavior,image matching,hybrid mode,Frida,pynput">
+<meta name="robots" content="index, follow">
+<meta name="google-site-verification" content="4lWoqckzqXNbwUlyytkGLkFIFjTNKmb8Tr4jADOWXOY" />
+<link rel="canonical" href="https://sid-1996.github.io/ocr-trigger-clicker/index.en.html">
+<meta property="og:type" content="software">
+<meta property="og:title" content="OCR Trigger Clicker — No-Code Game Automation Tool">
+<meta property="og:description" content="A no-code game automation tool for everyday players — double-click the text on screen to build a rule, or record your clicks once and let it become a script.">
+<meta property="og:url" content="https://sid-1996.github.io/ocr-trigger-clicker/index.en.html">
+<meta property="og:image" content="https://sid-1996.github.io/ocr-trigger-clicker/images/ocr-trigger-clicker.png">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OCR Trigger Clicker — No-Code Game Automation Tool">
+<meta name="twitter:description" content="A no-code game automation tool for everyday players — double-click the text on screen to build a rule, or record your clicks once and let it become a script.">
+<meta name="theme-color" content="#0d1117">
+<link rel="icon" href="favicon.ico">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "OCR Trigger Clicker",
+  "operatingSystem": "Windows 10/11 64-bit",
+  "applicationCategory": "UtilityApplication",
+  "description": "A Windows automation tool that watches the screen for specific text with OCR text recognition and then performs mouse clicks and keyboard actions automatically.",
+  "author": { "@type": "Person", "name": "Sid" },
+  "license": "https://github.com/Sid-1996/ocr-trigger-clicker/blob/master/LICENSE",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "TWD" }
+}
+</script>
+<link rel="alternate" hreflang="zh-TW" href="https://sid-1996.github.io/ocr-trigger-clicker/">
+<link rel="alternate" hreflang="en" href="https://sid-1996.github.io/ocr-trigger-clicker/index.en.html">
+<script>
+(function () {
+  var KEY = 'otc_site_lang';
+  var stored = null;
+  try { stored = localStorage.getItem(KEY); } catch (e) {}
+  if (stored === 'zh' || stored === 'en') return;
+  if (/(^|\/)index\.en\.html$/.test(location.pathname)) return;
+  var lang = (navigator.language || navigator.userLanguage || 'zh-TW').toLowerCase();
+  var pref = lang.indexOf('zh') === 0 ? 'zh' : 'en';
+  if (pref === 'en') location.replace('index.en.html');
+})();
+</script>
+<style>
+  :root {
+    --bg-primary: #0d1117;
+    --bg-secondary: #161b22;
+    --bg-card: #1c2333;
+    --accent: #238636;
+    --accent-hover: #2ea043;
+    --accent-blue: #1f6feb;
+    --accent-orange: #d29922;
+    --text-primary: #e6edf3;
+    --text-secondary: #8b949e;
+    --text-muted: #9da7b3;
+    --border: #30363d;
+    --border-hover: #58a6ff;
+    --gradient: linear-gradient(135deg, #0d1117 0%, #161b22 40%, #1a2332 100%);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* ── a11y：鍵盤焦點、錨點不被 sticky nav 遮擋、尊重動畫偏好 ── */
+  :focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; border-radius: 4px; }
+  section[id], .pattern-card[id] { scroll-margin-top: 70px; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.7;
+  }
+  a { color: var(--accent-blue); text-decoration: none; transition: color 0.2s; }
+  a:hover { color: #79c0ff; }
+  code { background: var(--bg-secondary); padding: 2px 6px; border-radius: 3px; font-size: .9em; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem; }
+
+  /* ── Nav ── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(13,17,23,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0.7rem 0;
+  }
+  nav .container { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem; }
+  nav .logo { font-size: 1.1rem; font-weight: 700; color: var(--text-primary); }
+  nav .logo span { color: var(--accent); }
+  nav ul { list-style: none; display: flex; gap: 1rem; flex-wrap: wrap; }
+  nav ul li a { color: var(--text-secondary); font-size: 0.85rem; font-weight: 500; }
+  nav ul li a:hover { color: var(--accent); }
+
+  /* ── Hero ── */
+  .hero {
+    text-align: center;
+    padding: 4.5rem 0 3.5rem;
+    background: var(--gradient);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero .container { position: relative; z-index: 1; }
+  .hero .subtitle {
+    display: inline-block;
+    background: rgba(0,0,0,0.35);
+    padding: 0.35rem 1.2rem;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    color: rgba(255,255,255,0.65);
+    margin-bottom: 1.2rem;
+  }
+  .hero h1 { font-size: 2.6rem; font-weight: 800; margin-bottom: 0.5rem; letter-spacing: 1px; }
+  .hero p { font-size: 1.1rem; color: rgba(255,255,255,0.8); max-width: 700px; margin: 0 auto 2rem; }
+  .hero .actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 0.7rem 2rem; border-radius: 8px;
+    font-weight: 600; font-size: 1rem; transition: all 0.25s; border: none; cursor: pointer;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); color: #fff; transform: translateY(-2px); }
+  .btn-outline { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,0.4); }
+  .btn-outline:hover { border-color: #fff; background: rgba(255,255,255,0.08); color: #fff; transform: translateY(-2px); }
+
+  /* ── Section ── */
+  section { padding: 3.5rem 0; }
+  section h2 { font-size: 1.8rem; font-weight: 700; margin-bottom: 0.4rem; text-align: center; }
+  section .section-desc { text-align: center; color: var(--text-secondary); max-width: 650px; margin: 0 auto 2.5rem; font-size: 1rem; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 0; }
+
+  /* ── Path Cards ── */
+  .path-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+  .path-card {
+    appearance: none; border: 1px solid var(--border); background: var(--bg-secondary);
+    color: var(--text-primary); border-radius: 10px; padding: 1.2rem; text-align: left;
+    cursor: pointer; min-height: 110px; transition: transform .15s, border-color .15s, background .15s;
+    font-family: inherit;
+  }
+  .path-card:hover { transform: translateY(-3px); border-color: var(--border-hover); background: #111827; }
+  .path-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(35,134,54,.25) inset; }
+  .path-card .tag { display: inline-block; font-size: .78em; color: var(--text-muted); margin-bottom: 6px; }
+  .path-card strong { display: block; margin-bottom: 4px; font-size: 1em; }
+  .path-card span { display: block; color: var(--text-secondary); font-size: .88em; line-height: 1.5; }
+
+  /* ── Feature Cards ── */
+  .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
+  .feature-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 1.5rem; transition: transform 0.2s, border-color 0.2s; cursor: pointer;
+  }
+  .feature-card:hover { transform: translateY(-3px); border-color: var(--accent); }
+  .feature-card .icon { font-size: 1.8rem; margin-bottom: 0.6rem; }
+  .feature-card h3 { font-size: 1.05rem; margin-bottom: 0.3rem; }
+  .feature-card p { color: var(--text-secondary); font-size: 0.88rem; line-height: 1.6; }
+
+  /* ── Screenshots ── */
+  .screenshot { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; cursor: zoom-in; transition: transform 0.2s; }
+  figcaption { font-size: .85em; color: var(--text-muted); text-align: center; margin-top: 6px; margin-bottom: 1.5rem; }
+
+  /* ── Principle Cards ── */
+  .principle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.2rem; }
+  .principle-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    border-radius: 0 10px 10px 0; padding: 1.4rem;
+  }
+  .principle-card strong { color: var(--accent); font-size: 1.05rem; display: block; margin-bottom: 0.4rem; }
+  .principle-card p { color: var(--text-secondary); font-size: 0.9rem; margin-top: 0.3rem; }
+
+  /* ── Pattern Cards ── */
+  .pattern-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 1.4rem; margin-bottom: 1rem;
+  }
+  .pattern-card h4 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+  .pattern-card p { color: var(--text-secondary); font-size: 0.9rem; }
+  .step-flow {
+    background: var(--bg-primary); border-left: 3px solid var(--accent-blue);
+    padding: 10px 14px; margin: 10px 0; border-radius: 0 6px 6px 0;
+    font-family: monospace; font-size: 0.88em; color: var(--text-secondary);
+  }
+  .step-flow .arrow { color: var(--accent-blue); }
+
+  /* ── Req Cards ── */
+  .req-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+  .req-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 1.2rem; text-align: center;
+  }
+  .req-card .req-icon { font-size: 1.5rem; margin-bottom: 0.3rem; }
+  .req-card h4 { font-size: 0.95rem; margin-bottom: 0.2rem; }
+  .req-card p { font-size: 0.85rem; color: var(--text-muted); }
+
+  /* ── Download Box ── */
+  .download-box {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 2rem; text-align: center;
+  }
+  .download-box .version { font-size: 2.2rem; font-weight: 800; color: var(--accent); }
+  .download-box .meta { color: var(--text-muted); font-size: 0.88rem; margin: 0.5rem 0 1.5rem; }
+  .download-box .actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+
+  /* ── FAQ ── */
+  .faq-item {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
+    margin-bottom: 0.7rem; overflow: hidden;
+  }
+  .faq-question {
+    width: 100%; background: none; border: none; color: var(--text-primary);
+    font-size: 0.95rem; font-weight: 600; padding: 0.9rem 1.2rem; text-align: left;
+    cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    font-family: inherit;
+  }
+  .faq-question::after { content: '+'; font-size: 1.2rem; color: var(--accent); transition: transform 0.2s; }
+  .faq-question[aria-expanded="true"]::after { content: '−'; }
+  .faq-answer { padding: 0 1.2rem 1rem; color: var(--text-secondary); font-size: 0.9rem; display: none; line-height: 1.7; }
+  .faq-answer.open { display: block; }
+  .faq-answer ul { padding-left: 1.2rem; margin: 6px 0; }
+  .faq-answer li { margin: 4px 0; }
+
+  /* ── Footer ── */
+  footer {
+    border-top: 1px solid var(--border); padding: 2rem 0; text-align: center;
+    color: var(--text-muted); font-size: 0.85rem;
+  }
+  footer .links { margin-bottom: 0.5rem; }
+  footer .links a { margin: 0 0.5rem; font-size: 0.9rem; color: var(--text-secondary); }
+  footer .links a:hover { color: var(--accent); }
+
+  /* ── Lightbox ── */
+  #lightbox { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,.88); z-index: 999; cursor: zoom-out; justify-content: center; align-items: center; }
+  #lightbox img { max-width: 92%; max-height: 92%; border-radius: 6px; box-shadow: 0 0 40px rgba(0,0,0,.6); }
+  #lightbox.show { display: flex; }
+
+  /* ── Game Task CTA ── */
+  .game-cta {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1.5rem; text-align: center;
+  }
+  .game-cta h4 { margin-bottom: 0.3rem; }
+  .game-cta p { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1rem; }
+
+
+  /* ── SVG icon 系統 ── */
+  .ico { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.22em; }
+  .ico-lg { width: 2rem; height: 2rem; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  h4 .ico { color: var(--accent); flex-shrink: 0; }
+  h2 .ico { color: var(--accent); }
+  .req-card .ico-lg { stroke: var(--accent-blue); }
+  section.alt { background: var(--bg-secondary); }
+  .btn-star { border-color: rgba(210,153,34,.6); color: var(--accent-orange); }
+  .btn-star:hover { border-color: var(--accent-orange); background: rgba(210,153,34,.12); color: #eac54f; }
+
+
+  /* ── 文件清單（原內聯 style 收攏） ── */
+  .doc-list { padding-left: 1.2rem; color: var(--text-secondary); line-height: 2; text-align: left; }
+  .doc-list.compact { font-size: 0.9rem; line-height: 1.8; margin-top: 6px; }
+
+  /* ── Responsive ── */
+  @media (max-width: 640px) {
+    .nav-hide-sm { display: none; }
+    .hero h1 { font-size: 1.7rem; }
+    .hero p { font-size: 0.95rem; }
+    nav ul { gap: 0.6rem; }
+    nav ul li a { font-size: 0.78rem; }
+    section { padding: 2.5rem 0; }
+  }
+
+  /* ── 活起來升級：極光/網格 Hero、進場動畫、聚光燈卡片、捲動進度 ── */
+  #scroll-progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 200;
+    background: linear-gradient(90deg, var(--accent), #58a6ff, #d29922); transition: width .1s linear; }
+  nav.scrolled { box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  nav ul li a.active { color: var(--accent); }
+
+  .hero::before { content: ''; position: absolute; inset: -20%;
+    background:
+      radial-gradient(circle at 25% 30%, rgba(46,160,67,.28), transparent 45%),
+      radial-gradient(circle at 75% 20%, rgba(31,111,235,.30), transparent 45%),
+      radial-gradient(circle at 60% 85%, rgba(210,153,34,.16), transparent 45%);
+    animation: aurora 14s ease-in-out infinite alternate;
+    transform: translate(calc(var(--px,0)*14px), calc(var(--py,0)*10px)); }
+  .hero::after { content: ''; position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(88,166,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(88,166,255,.07) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%); }
+  @keyframes aurora { from { opacity:.75; } to { opacity:1; scale:1.06; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+  .hero .subtitle, .hero h1, .hero p.hero-desc, .hero .actions, .hero-stats { animation: rise .8s ease backwards; }
+  .hero h1 { animation-delay: .08s; } .hero p.hero-desc { animation-delay: .16s; }
+  .hero .actions { animation-delay: .24s; } .hero-stats { animation-delay: .36s; }
+  .hero h1 .grad { background: linear-gradient(90deg,#3fb950,#58a6ff,#eac54f,#3fb950); background-size: 220% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; animation: gradmove 7s linear infinite; }
+  @keyframes gradmove { to { background-position: 220% 0; } }
+
+  .hero-stats { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 2.2rem; position: relative; z-index: 1; }
+  .stat { background: rgba(22,27,34,.72); border: 1px solid var(--border); border-radius: 10px; padding: .7rem 1.3rem; min-width: 130px;
+    backdrop-filter: blur(6px); transition: transform .2s, border-color .2s; }
+  .stat:hover { transform: translateY(-3px); border-color: var(--border-hover); }
+  .stat strong { display: block; font-size: 1.25rem; color: var(--accent); line-height: 1.3; }
+  .stat span { font-size: .8rem; color: var(--text-secondary); }
+
+  /* 捲動進場（JS 加 .in；animation backwards 結束後不影響 hover） */
+  .reveal { opacity: 0; }
+  .reveal.in { opacity: 1; animation: rise .65s ease backwards; }
+
+  /* 卡片聚光燈：滑鼠附近透出光暈 */
+  .feature-card, .path-card, .pattern-card, .principle-card, .req-card { position: relative; overflow: hidden; }
+  .feature-card::before, .path-card::before, .pattern-card::before, .principle-card::before, .req-card::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .25s;
+    background: radial-gradient(340px circle at var(--mx,50%) var(--my,50%), rgba(88,166,255,.13), transparent 65%); }
+  .feature-card:hover::before, .path-card:hover::before, .pattern-card:hover::before,
+  .principle-card:hover::before, .req-card:hover::before { opacity: 1; }
+
+  /* ── 互動示範：模擬遊戲視窗 ── */
+  .demo-window { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--bg-secondary);
+    box-shadow: 0 18px 50px rgba(0,0,0,.45); text-align: left; }
+  .demo-bar { display: flex; align-items: center; gap: .5rem; padding: .55rem .9rem; background: #0d1117; border-bottom: 1px solid var(--border);
+    color: var(--text-secondary); font-size: .8rem; }
+  .demo-bar .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .demo-body { display: grid; grid-template-columns: 1.55fr 1fr; }
+  .demo-stage { position: relative; aspect-ratio: 16/9; overflow: hidden;
+    background: linear-gradient(180deg,#12263f 0%,#1a3a5c 55%,#0d1b2c 100%); }
+  .demo-stage .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 28%;
+    background: linear-gradient(180deg, rgba(63,185,80,.20), rgba(0,0,0,.35)), repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.05) 46px 48px); }
+  .roi-box { position: absolute; inset: 7%; border: 1.5px dashed rgba(88,166,255,.75); border-radius: 8px; pointer-events: none; }
+  .roi-box span { position: absolute; top: -11px; left: 8px; background: #1f6feb; color: #fff; font-size: .68rem; padding: 0 .45rem; border-radius: 4px; }
+  .mock-ui { position: absolute; font-weight: 700; color: #fff; border-radius: 8px; padding: .5rem 1rem; font-size: .92rem;
+    background: rgba(13,17,23,.72); border: 1px solid rgba(255,255,255,.35); transition: transform .12s, background .12s; white-space: nowrap; }
+  .mock-ui.pressed { transform: scale(.93); background: var(--accent); }
+  .mock-note { position: absolute; left: 10%; top: 14%; color: rgba(255,255,255,.75); font-size: .8rem; }
+  .mock-modal { position: absolute; left: 50%; top: 46%; transform: translate(-50%,-50%) scale(.9); opacity: 0; pointer-events: none;
+    background: rgba(22,27,34,.96); border: 1px solid #d29922; border-radius: 10px; padding: 1rem 1.4rem; text-align: center;
+    color: #e6edf3; transition: opacity .25s, transform .25s; z-index: 4; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+  .mock-modal.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  .mock-modal .mock-ui { position: static; display: inline-block; margin-top: .5rem; background: var(--accent); border-color: transparent; }
+  .scanline { position: absolute; left: 7%; right: 7%; height: 54px; top: 0; opacity: 0; pointer-events: none; z-index: 3;
+    background: linear-gradient(180deg, transparent, rgba(63,185,80,.35) 70%, rgba(63,185,80,.8)); }
+  .demo-stage.scanning .scanline { opacity: 1; animation: scanY 1.15s ease-in-out; }
+  @keyframes scanY { from { transform: translateY(-60px); } to { transform: translateY(340px); } }
+  .bbox { position: absolute; border: 2px solid #3fb950; border-radius: 6px; z-index: 5; opacity: 0; pointer-events: none;
+    box-shadow: 0 0 0 2px rgba(63,185,80,.25); }
+  .bbox.show { opacity: 1; animation: bboxpop .3s ease backwards; }
+  @keyframes bboxpop { from { transform: scale(1.18); } to { transform: scale(1); } }
+  .bbox span { position: absolute; top: -22px; left: -2px; background: #238636; color: #fff; font-size: .68rem; padding: 1px 7px; border-radius: 4px; white-space: nowrap; }
+  .mock-cursor { position: absolute; width: 22px; height: 22px; z-index: 6; pointer-events: none; left: 18%; top: 78%;
+    transition: left .55s cubic-bezier(.45,0,.25,1), top .55s cubic-bezier(.45,0,.25,1); filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+  .ripple { position: absolute; width: 16px; height: 16px; margin: -8px; border-radius: 50%; border: 2px solid #3fb950; z-index: 6; opacity: 0; pointer-events: none; }
+  .ripple.go { animation: rip .55s ease-out; }
+  @keyframes rip { 0% { opacity: 1; transform: scale(.4); } 100% { opacity: 0; transform: scale(3.2); } }
+  .demo-log { background: #0d1117; border-left: 1px solid var(--border); padding: .9rem 1rem; font-family: ui-monospace, Consolas, monospace;
+    font-size: .78rem; line-height: 1.75; color: var(--text-secondary); min-height: 180px; }
+  .demo-log .log-title { color: var(--text-primary); font-weight: 700; margin-bottom: .3rem; font-family: inherit; }
+  .demo-log .li { animation: rise .3s ease backwards; }
+  .demo-log .ok { color: #3fb950; } .demo-log .act { color: #58a6ff; } .demo-log .dim { color: var(--text-muted); }
+  .demo-controls { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; justify-content: center; margin-top: 1.1rem; }
+  .demo-chip { appearance: none; font-family: inherit; cursor: pointer; color: var(--text-secondary); background: var(--bg-secondary);
+    border: 1px solid var(--border); border-radius: 999px; padding: .45rem 1.1rem; font-size: .88rem; transition: all .2s; }
+  .demo-chip:hover { border-color: var(--border-hover); color: var(--text-primary); transform: translateY(-1px); }
+  .demo-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .demo-play { border-radius: 999px; }
+  .demo-status { text-align: center; color: var(--text-muted); font-size: .85rem; margin-top: .6rem; min-height: 1.4em; }
+  @media (max-width: 640px) { .demo-body { grid-template-columns: 1fr; } .demo-log { border-left: none; border-top: 1px solid var(--border); min-height: 120px; } .mock-ui { font-size: .78rem; padding: .4rem .7rem; } }
+
+  /* ── 回到頂部 / 燈箱切換 ── */
+  #back-top { position: fixed; right: 18px; bottom: 18px; z-index: 150; width: 46px; height: 46px; border-radius: 50%;
+    border: 1px solid var(--border); background: var(--bg-card); color: var(--accent); font-size: 1.2rem; cursor: pointer;
+    opacity: 0; pointer-events: none; transform: translateY(8px); transition: all .25s; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  #back-top.show { opacity: 1; pointer-events: auto; transform: none; }
+  #back-top:hover { border-color: var(--accent); background: var(--accent); color: #fff; }
+  #lightbox { flex-direction: column; gap: .6rem; }
+  #lb-cap { color: #e6edf3; font-size: .9rem; text-align: center; max-width: 86%; }
+  .lb-btn { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; font-size: 1.4rem;
+    border: 1px solid rgba(255,255,255,.35); background: rgba(22,27,34,.8); color: #fff; cursor: pointer; transition: all .2s; }
+  .lb-btn:hover { background: var(--accent); border-color: var(--accent); }
+  #lb-prev { left: 14px; } #lb-next { right: 14px; }
+  @media (max-width: 640px) { .lb-btn { width: 38px; height: 38px; } }
+
+  /* step-flow 箭頭呼吸 */
+  .step-flow .arrow { animation: pulse-arrow 1.6s ease-in-out infinite; display: inline-block; }
+  @keyframes pulse-arrow { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  .screenshot { transition: transform .25s, border-color .25s, box-shadow .25s; }
+  .screenshot:hover { transform: scale(1.008); border-color: var(--border-hover); box-shadow: 0 10px 36px rgba(0,0,0,.5); }
+</style>
+</head>
+<body>
+
+<div id="scroll-progress" aria-hidden="true"></div>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+  <symbol id="i-clap" viewBox="0 0 24 24"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="22" x2="18" y1="12" y2="12"/><line x1="6" x2="2" y1="12" y2="12"/><line x1="12" x2="12" y1="6" y2="2"/><line x1="12" x2="12" y1="22" y2="18"/></symbol>
+  <symbol id="i-mouse" viewBox="0 0 24 24"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.787.562l-4.616-2.42a2.123 2.123 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.787-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></symbol>
+  <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+  <symbol id="i-package" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+</svg>
+<!-- ════════════ Nav ════════════ -->
+<nav>
+  <div class="container">
+    <a href="#" class="logo">OCR <span>Trigger</span> Clicker</a>
+    <ul>
+      <li><a href="#demo">Demo</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#screenshots">Screenshots</a></li>
+      <li><a href="#guide">Guide</a></li>
+      <li class="nav-hide-sm"><a href="#tools">Tools</a></li>
+      <li class="nav-hide-sm"><a href="#recording">Record</a></li>
+      <li class="nav-hide-sm"><a href="#patterns">Patterns</a></li>
+      <li><a href="#faq">FAQ</a></li>
+      <li><a href="#gametasks">Game Tasks</a></li>
+      <li><a href="#download">Download</a></li>
+      <li><a href="https://github.com/Sid-1996/ocr-trigger-clicker" target="_blank">GitHub</a></li>
+      <li><a href="index.html" class="lang-switch" data-set-lang="zh" hreflang="zh-TW" title="切換為繁體中文">中文</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- ════════════ Hero ════════════ -->
+<section class="hero">
+  <div class="container">
+    <div class="subtitle">Windows 10/11 · Installer with auto-update · Open source, AGPLv3 · <span id="hero-version">v0.4.8</span></div>
+    <h1>OCR <span class="grad">Trigger</span> Clicker</h1>
+    <p class="hero-desc">A no-code game automation tool for everyday players — double-click the text on screen and a rule is ready, or record your clicks once and they turn into a script that finishes daily tasks and repetitive work for you. Traditional Chinese / English / Japanese interfaces, image matching, and three interaction modes: foreground, background, and hybrid.</p>
+    <div class="actions">
+      <a href="#download" class="btn btn-primary">Download the latest version</a>
+      <a href="starsavior.html" class="btn btn-outline btn-star"><svg class="ico"><use href="#i-star"/></svg> StarSavior tasks</a>
+      <a href="#guide" class="btn btn-outline">Quick start</a>
+      <a href="https://github.com/Sid-1996/ocr-trigger-clicker" target="_blank" class="btn btn-outline">GitHub source</a>
+    </div>
+    <div class="hero-stats" aria-label="Key numbers">
+      <div class="stat"><strong>0 lines of code</strong><span>No programming needed</span></div>
+      <div class="stat"><strong data-count="3">0 ways</strong><span>to interact with the game</span></div>
+      <div class="stat"><strong data-count="3">0 minutes</strong><span>from download to running</span></div>
+      <div class="stat"><strong data-count="16">0:9</strong><span>works across resolutions</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ Interactive Demo ════════════ -->
+<section id="demo" style="padding-top:2.5rem;">
+  <div class="container">
+    <h2>See how it works first</h2>
+    <p class="section-desc">Below is a mock screen: pick the thing you want to find, press play, and watch the tool find it and click it on its own. (No download needed.)</p>
+    <div class="demo-window">
+      <div class="demo-bar"><span class="dot" style="background:#f85149"></span><span class="dot" style="background:#d29922"></span><span class="dot" style="background:#3fb950"></span><span style="margin-left:.4rem;">Game window (mock) · OCR Trigger Clicker</span></div>
+      <div class="demo-body">
+        <div class="demo-stage" id="demo-stage">
+          <div class="ground"></div>
+          <div class="roi-box"><span>Detection area</span></div>
+          <div class="mock-note">Main quest · Chapter 3</div>
+          <div class="mock-ui" id="mock-start" style="left:10%;top:60%;">Start Mission</div>
+          <div class="mock-ui" id="mock-reward" style="right:10%;top:26%;">Claim Reward</div>
+          <div class="mock-modal" id="mock-modal">
+            <div>Connection Lost</div>
+            <div class="mock-ui" id="mock-reconnect">Reconnect</div>
+          </div>
+          <div class="scanline"></div>
+          <div class="bbox" id="demo-bbox"><span id="demo-bbox-label"></span></div>
+          <div class="ripple" id="demo-ripple"></div>
+          <svg class="mock-cursor" id="demo-cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2 L20 12 L11 14 L8 22 Z" fill="#fff" stroke="#0d1117" stroke-width="1.4"/></svg>
+        </div>
+        <div class="demo-log" id="demo-log" aria-label="Mock run log">
+          <div class="log-title">Run log</div>
+          <div class="li dim">[System] Target window selected</div>
+          <div class="li dim">[Rule] Group “Daily Tasks” standing by</div>
+        </div>
+      </div>
+    </div>
+    <div class="demo-controls" role="group" aria-label="Choose a demo target">
+      <button type="button" class="demo-chip active" data-demo="start">Find “Start Mission”</button>
+      <button type="button" class="demo-chip" data-demo="reward">Find “Claim Reward”</button>
+      <button type="button" class="demo-chip" data-demo="reconnect">Find “Connection Lost”</button>
+      <button type="button" class="btn btn-primary demo-play" id="demo-play">▶ Play demo</button>
+    </div>
+    <p class="demo-status" id="demo-status" aria-live="polite">Pick a target and press “Play demo” to see it run once.</p>
+  </div>
+</section>
+
+<!-- ════════════ Path Cards ════════════ -->
+<section style="padding:2.5rem 0 1rem;">
+  <div class="container">
+    <p style="text-align:center;color:var(--text-secondary);margin-bottom:1.2rem;">First, pick what you want to do right now</p>
+    <div class="path-grid">
+      <button class="path-card" type="button" data-target="guide">
+        <span class="tag">First time here</span>
+        <strong>I want to get it running</strong>
+        <span>Download, open it, pick a window, add a rule, start.</span>
+      </button>
+      <button class="path-card" type="button" data-target="tools">
+        <span class="tag">Using the tools</span>
+        <strong>I want to learn the tools</strong>
+        <span>OCR diagnosis, ROI picking, click picker, image matching, dry-run test.</span>
+      </button>
+      <button class="path-card" type="button" data-target="patterns">
+        <span class="tag">Designing scripts</span>
+        <strong>I want to design my own script</strong>
+        <span>Read the design principles and common patterns, then apply them to your own case.</span>
+      </button>
+      <button class="path-card" type="button" data-target="examples">
+        <span class="tag">See examples</span>
+        <strong>I want to see a complete script</strong>
+        <span>4 complete examples: loop tasks, error handling, value monitoring, image matching.</span>
+      </button>
+      <button class="path-card" type="button" data-target="gametasks">
+        <span class="tag">Ready-made tasks</span>
+        <strong>I want to download ready-made game tasks</strong>
+        <span>Import ready-to-use StarSavior daily-task and event helper JSON files.</span>
+      </button>
+      <button class="path-card" type="button" data-target="faq">
+        <span class="tag">I'm stuck</span>
+        <strong>I ran into a problem</strong>
+        <span>Check the FAQ first — it usually tells you right away whether it is permissions or settings.</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ Features ════════════ -->
+<section id="features" class="alt">
+  <div class="container">
+    <h2>Core features</h2>
+    <p class="section-desc">One tool covers text detection, image matching, step-by-step flows, and managing several tasks at once.</p>
+    <div class="features-grid">
+      <div class="feature-card" data-target="tool-ocr">
+        <div class="icon"><svg class="ico-lg"><use href="#i-search"/></svg></div>
+        <h3>OCR text recognition</h3>
+        <p>Built on the RapidOCR engine (PP-OCRv5 Traditional Chinese model, Japanese supported out of the box; the English interface automatically switches to the English-specific model, with optional DirectML GPU acceleration). You can limit matching to a specific ROI, so other parts of the screen never get in the way.</p>
+      </div>
+      <div class="feature-card" data-target="tool-matchimage">
+        <div class="icon"><svg class="ico-lg"><use href="#i-image"/></svg></div>
+        <h3>Image matching</h3>
+        <p>Supports multi-scale search, NMS filtering, template cropping, and a color-range mask, so you can ignore the background color when matching a button or an icon.</p>
+      </div>
+      <div class="feature-card" data-target="patterns">
+        <div class="icon"><svg class="ico-lg"><use href="#i-link"/></svg></div>
+        <h3>Multi-step flows</h3>
+        <p>Every rule is made of ordered steps: text detection, image matching, number comparison, sum of numbers, click, key press, drag, scroll wheel, wait, jump to another rule, and notification messages.</p>
+      </div>
+      <div class="feature-card" data-target="gametasks">
+        <div class="icon"><svg class="ico-lg"><use href="#i-folder"/></svg></div>
+        <h3>Multiple task profiles</h3>
+        <p>Keep each situation (a different game, a different form) in its own task. Rules stay completely separate, and you switch with one click.</p>
+      </div>
+      <div class="feature-card" data-target="tool-ocr">
+        <div class="icon"><svg class="ico-lg"><use href="#i-eye"/></svg></div>
+        <h3>Live OCR diagnosis</h3>
+        <p>Shows every readable text in the current window, with its position and confidence. Pick a target and press “Create as new text rule” to fill in the detection condition and the position in one go.</p>
+      </div>
+      <div class="feature-card" data-target="faq">
+        <div class="icon"><svg class="ico-lg"><use href="#i-shield"/></svg></div>
+        <h3>Safety and notifications</h3>
+        <p>Foreground protection, a system tray icon that stays out of your way, on_fail notifications, and automatic group stopping — so you can leave it running with less worry.</p>
+      </div>
+      <div class="feature-card" data-target="faq">
+        <div class="icon"><svg class="ico-lg"><use href="#i-repeat"/></svg></div>
+        <h3>Hybrid mode</h3>
+        <p>Games that only accept foreground control can still be automated: detection runs in the background with zero disturbance, and only when an action is needed does it switch to the foreground for one click (if the game is already in front, it acts directly), then puts your window and mouse back. Great for low-frequency actions.</p>
+      </div>
+      <div class="feature-card" data-target="recording">
+        <div class="icon"><svg class="ico-lg"><use href="#i-clap"/></svg></div>
+        <h3>Record your actions</h3>
+        <p>Press F9 to start recording, click through your routine once in the game, and stop — it turns into a rule for you. No setting up every step by hand.</p>
+      </div>    </div>
+  </div>
+</section>
+
+<!-- ════════════ Screenshots ════════════ -->
+<section id="screenshots">
+  <div class="container">
+    <h2>Interface screenshots</h2>
+    <p class="section-desc">See the current version of the rule editor, the OCR diagnosis panel, image cropping, and the color mask tool.</p>
+    <figure>
+      <img class="screenshot" src="images/工具介面示範.png" alt="OCR Trigger Clicker v0.4.8 rule step menu, including the sum-of-numbers step" loading="lazy">
+      <figcaption>Adding a rule step: choose an action such as summing numbers, comparing values, or matching images</figcaption>
+    </figure>
+    <figure>
+      <img class="screenshot" src="images/OCR診斷示範.png" alt="OCR diagnosis screen showing the game screen, recognized text, and confidence" loading="lazy">
+      <figcaption>OCR diagnosis panel: scans the window text live, to help you set the detection area</figcaption>
+    </figure>
+    <figure>
+      <img class="screenshot" src="images/圖片比對&amp;修剪示範.png" alt="Image matching settings and the crop-image dialog" loading="lazy">
+      <figcaption>Image matching: crop the template, then set the search area, the similarity threshold, and what to do on failure</figcaption>
+    </figure>
+    <figure>
+      <img class="screenshot" src="images/圖片比對&amp;比對顏色+去背.gif" alt="Animation of the color-range mask used in image matching" loading="lazy">
+      <figcaption>Color-range mask: ignore the background color you pick, or keep only the foreground color you want</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ════════════ Guide ════════════ -->
+<section id="guide">
+  <div class="container">
+    <h2>Getting started guide</h2>
+    <p class="section-desc">From download to running in as little as 3 minutes.</p>
+
+    <h3 style="margin-top:0;">Quick start</h3>
+    <ol class="doc-list">>
+      <li><strong>Download and install</strong>: get <code>OCRTriggerClicker-win-Setup.exe</code> from <a href="https://github.com/Sid-1996/ocr-trigger-clicker/releases">GitHub Releases</a>, run the installer, then open the tool (newer versions update themselves from then on).</li>
+      <li><strong>Pick the target window</strong>: choose the window you want to control in the toolbar (a game, an ERP system, a browser, and so on).</li>
+      <li><strong>Create a group</strong>: press the “+ Group” button in the toolbar. The default is “Run once” plus “Run in order”.</li>
+      <li><strong>Add a rule</strong>: press the “+ Rule” button inside the group, choose “Detect text” as the first step, and type the text you are looking for.</li>
+      <li><strong>Confirm with OCR diagnosis</strong>: press “OCR diagnosis” to check that the text really is detected.</li>
+      <li><strong>Add action steps</strong>: after the detection step, add “Click (click)” or “Press key (key)”.</li>
+      <li><strong>Test</strong>: press “▶ Test” to confirm the rule triggers correctly. If it works, press “Start” to run it.</li>
+      <li><strong>Don't want to set it up by hand? Record it</strong>: press “Record actions” (or <kbd>F9</kbd>) and click through your routine once. When you stop, it becomes a rule automatically (only mouse clicks are recorded, so try to click on text or icons for a better result).</li>
+    </ol>
+
+    <h3 style="margin-top:1.5rem;">Advanced tips</h3>
+    <ul class="doc-list">>
+      <li><strong>Keep the ROI small</strong>: the smaller the detection area, the faster the OCR runs. Pick the smallest area that still contains your target text.</li>
+      <li><strong>Add waits</strong>: put a “Wait (wait)” step between action steps so the screen has time to change.</li>
+      <li><strong>Use jump to branch</strong>: jump between rules (within the same group) to build conditional flows.</li>
+      <li><strong>Use compare for value checks</strong>: compare the number inside an ROI as greater than / less than / equal to.</li>
+      <li><strong>Use match_image for images</strong>: capture an image and then pick the detection ROI — good for buttons that have no text.</li>
+      <li><strong>Use always-on monitoring</strong>: tick “Always monitor” to run the rule every frame — perfect for catching errors.</li>
+      <li><strong>Start from a recording</strong>: for a complex flow, record it once to get a rule, then fine-tune the detection text and the click position. That is far faster than starting from zero (clicking on UI text or icons converts with the best quality).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ════════════ Tools ════════════ -->
+<section id="tools" class="alt">
+  <div class="container">
+    <h2>Tool tutorials</h2>
+    <p class="section-desc">Each tool does one specific job, and using them together makes setting up much easier.</p>
+
+    <div class="pattern-card" id="tool-ocr">
+      <h4><svg class="ico"><use href="#i-search"/></svg> OCR diagnosis panel</h4>
+      <p>Shows every readable text in the target window in real time, with its position and confidence.</p>
+      <ol class="doc-list compact">>
+        <li>Press the “OCR diagnosis” button on the main screen.</li>
+        <li>Once the panel opens, it scans the target window live and lists every text it recognizes.</li>
+        <li>Click any entry to see its position (ROI) and confidence.</li>
+        <li>Press “Create as new text rule” to fill in the text and the ROI automatically.</li>
+      </ol>
+    </div>
+
+    <div class="pattern-card">
+      <h4><svg class="ico"><use href="#i-cross"/></svg> ROI picking</h4>
+      <p>ROI (Region of Interest) is simply the area of the screen you want to watch. The smaller it is, the faster and the more accurate it is.</p>
+      <ol class="doc-list compact">>
+        <li>In a “Detect text” step, press the “Pick detection area” button.</li>
+        <li>The main window minimizes itself and the target window jumps to the front.</li>
+        <li>Drag the mouse on the target window to frame the area you want to watch.</li>
+        <li>Release the mouse and the app returns to the main window with the ROI coordinates filled in.</li>
+      </ol>
+    </div>
+
+    <div class="pattern-card">
+      <h4><svg class="ico"><use href="#i-mouse"/></svg> Click Picker (picking a click position)</h4>
+      <p>Choose the exact spot you want to click.</p>
+      <ol class="doc-list compact">>
+        <li>In a click step, press the “Pick click position” button.</li>
+        <li>The main window minimizes and the target window jumps to the front.</li>
+        <li>Single-click the place you want to click in the target window.</li>
+        <li>The app returns to the main window with the coordinates filled in. You can combine it with “Random offset” to avoid detection.</li>
+      </ol>
+    </div>
+
+    <div class="pattern-card" id="tool-matchimage">
+      <h4><svg class="ico"><use href="#i-image"/></svg> match_image image matching</h4>
+      <p>Find a picture by picture, unaffected by the text around it. Prefer this for buttons or icons with no readable text.</p>
+      <ol class="doc-list compact">>
+        <li>Choose “match_image (image matching)” in the step list.</li>
+        <li>Press “Capture area” to grab a picture from the game screen; use “Crop image” if you need to trim it down for a better match.</li>
+        <li>Press “Pick search area” to frame where to look for it.</li>
+        <li>Adjust the “Similarity threshold”: 0.85 by default, higher means stricter.</li>
+        <li>Press “Test match” to confirm it hits.</li>
+      </ol>
+    </div>
+
+    <div class="pattern-card">
+      <h4><svg class="ico"><use href="#i-flask"/></svg> Dry-run test</h4>
+      <p>See what a rule would do without actually performing the actions.</p>
+      <ol class="doc-list compact">>
+        <li>Select the rule you want to test.</li>
+        <li>Press the “▶ Test” button. Detection steps really take a screenshot and read it, but clicks and key presses are not actually performed.</li>
+        <li>Look at the result, adjust the settings, and test again.</li>
+      </ol>
+    </div>
+
+    <div class="pattern-card" id="recording">
+      <h4><svg class="ico"><use href="#i-clap"/></svg> Record actions (demo recording)</h4>
+      <p>Don't know how to set up a rule? Just record it once and the tool turns it into a rule — no step-by-step setup.</p>
+      <ol class="doc-list compact">>
+        <li>Select the target window and press the “Record actions” button (or press <kbd>F9</kbd>) to start recording.</li>
+        <li>Click normally in the game to do what you want done. Recording does not steal focus, so you can keep working as usual.</li>
+        <li>Press <kbd>F9</kbd> again (or press “Stop”) to finish recording.</li>
+        <li>Choose “Create new task” or “Merge into existing task”; every recorded segment becomes one group.</li>
+      </ol>
+      <p style="color:var(--text-muted);font-size:0.85rem;margin-top:8px;">⚠️ This mode <b>records mouse clicks only</b> (left / right / middle button). Key presses, drags, and the scroll wheel are not recorded — if you want to “wait a moment then click” while recording, just move more slowly instead of pressing keys.</p>
+      <p style="color:var(--text-secondary);font-size:0.9rem;margin-top:8px;"><strong>Recording tip: click on things that have something to recognize — the conversion quality is much better</strong></p>
+      <ul class="doc-list compact">
+        <li>✅ Click <strong>on top of UI text</strong> → it becomes “wait for the text, then click”, so screen scaling or a different resolution with the same aspect ratio will not break it. This is the most reliable option.</li>
+        <li>✅ Click <strong>on an icon or button</strong> (no text, but it has features) → it becomes an image match (match_image) followed by a click.</li>
+        <li>❌ Click <strong>on empty space</strong> → it can only become “wait a fixed time, then click” (purely timed playback), and after a resolution change or a small layout shift it tends to click the wrong spot.</li>
+      </ul>
+      <p style="color:var(--text-muted);font-size:0.85rem;">💡 Automatic conversion: text → wait for the text, then click; icon with no text → image match, then click; empty space → fixed wait, then click. Coordinates are always stored as a ratio of the window, so <strong>the same aspect ratio (16:9)</strong> works on another screen or resolution without redoing anything.</p>
+      <p style="margin-top:10px;">See the screenshots above to learn the rule steps, the OCR diagnosis, and the image matching tools.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ Design Principles ════════════ -->
+<section id="principles">
+  <div class="container">
+    <h2>Rule design principles</h2>
+    <p class="section-desc">Understand these four principles and you can design most scripts.</p>
+    <div class="principle-grid">
+      <div class="principle-card">
+        <strong>Principle 1: if a step fails, skip the rest</strong>
+        <p>The steps of a rule run from top to bottom. If any step fails, the whole rule ends there and every later step is skipped, waiting for the next round to start again (unless that step set its failure handling to “press the key and continue”).</p>
+        <p style="color:var(--text-primary);margin-top:6px;"><strong>So: always put the action steps after the detection</strong> — if nothing was detected, no click happens, and that is the safest option.</p>
+      </div>
+      <div class="principle-card">
+        <strong>Principle 2: wait only after a success</strong>
+        <p>Put the wait after the detection: it waits only when the detection succeeded, and skips the wait when it failed, so nothing gets stuck.</p>
+        <p style="color:var(--text-primary);margin-top:6px;">If you want the screen to settle before acting, just set “Delay after action” in the action step — you do not need an extra wait step.</p>
+      </div>
+      <div class="principle-card">
+        <strong>Principle 3: background rules are for catching things</strong>
+        <p>A rule with “Always monitor” ticked checks itself every round, no matter where it sits in the group order. It fits emergencies (for example, dismissing an error message the moment it appears).</p>
+        <p style="color:var(--text-primary);margin-top:6px;">Normal tasks belong in the group rules — you do not need to tick “Always monitor” for them.</p>
+      </div>
+      <div class="principle-card">
+        <strong>Principle 4: real actions are what move you forward</strong>
+        <p>Rules inside a group run one after another in order. To “finish and move to the next one”, the rule needs a real action (click / key / drag / scroll wheel). A rule with only “detect + notify” keeps notifying and never moves on.</p>
+        <p style="color:var(--text-primary);margin-top:6px;">If you want “tell me whenever it appears”, use “Always monitor” instead. If you want to jump to the next rule when one fails, set its failure handling to “skip this rule”.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ Patterns ════════════ -->
+<section id="patterns" class="alt">
+  <div class="container">
+    <h2>Common script patterns</h2>
+    <p class="section-desc">These four patterns cover about 80% of what people do with the tool.</p>
+
+    <div class="pattern-card">
+      <h4>Pattern 1: loop task</h4>
+      <p>Detect specific text → perform the action → wait for the screen to change → detect again. Repeat forever.</p>
+      <div class="step-flow">
+        detect (Text A)<span class="arrow">→</span> click <span class="arrow">→</span> wait 1000ms <span class="arrow">→</span> detect (Text B)<span class="arrow">→</span> click <span class="arrow">→</span> wait ...
+      </div>
+      <p style="color:var(--text-muted);font-size:0.85rem;">Good for: daily game farming, filling the same form over and over, batch jobs.</p>
+    </div>
+
+    <div class="pattern-card">
+      <h4>Pattern 2: catch errors</h4>
+      <p>A background rule checks every frame and dismisses an error message as soon as it sees it.</p>
+      <div class="step-flow">
+        detect (Error message)<span class="arrow">→</span> click (Confirm button)
+      </div>
+      <p style="color:var(--text-muted);font-size:0.85rem;">Good for: handling pop-ups during a long run, reconnecting automatically when the game disconnects.</p>
+    </div>
+
+    <div class="pattern-card">
+      <h4>Pattern 3: value monitoring</h4>
+      <p>Detect a number and trigger an action when it goes above or below a threshold.</p>
+      <div class="step-flow">
+        compare (value >= 100)<span class="arrow">→</span> click / key
+      </div>
+      <p style="color:var(--text-muted);font-size:0.85rem;">Good for: watching health, progress percentage, or stock counts.</p>
+    </div>
+
+    <div class="pattern-card">
+      <h4>Pattern 4: image matching</h4>
+      <p>When there is no text, detect a button or an icon by matching an image.</p>
+      <div class="step-flow">
+        match_image (Image)<span class="arrow">→</span> click (matched position)
+      </div>
+      <p style="color:var(--text-muted);font-size:0.85rem;">Good for: recognizing game buttons, and UI elements that have no text.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ Examples ════════════ -->
+<section id="examples">
+  <div class="container">
+    <h2>Script design examples</h2>
+    <p class="section-desc">Four complete examples, from simple to advanced. You can copy the step order straight into your own rules.</p>
+
+    <div class="pattern-card">
+      <h4>Example 1: daily game farming</h4>
+      <p>Detect the NPC dialog “Ready to start?” → press “OK” → wait 2 seconds → detect “Quest complete” → press “Claim Reward”.</p>
+      <div class="step-flow">
+        Step 1: detect “Ready to start?”<span class="arrow">→</span><br>
+        Step 2: click “OK”<span class="arrow">→</span><br>
+        Step 3: wait 2000ms <span class="arrow">→</span><br>
+        Step 4: detect “Quest complete”<span class="arrow">→</span><br>
+        Step 5: click “Claim Reward”
+      </div>
+      <p style="color:var(--text-muted);font-size:0.85rem;">Group setting: “Run once”. After one round, press “Start” again by hand, or switch to “Run in a loop” to repeat automatically.</p>
+    </div>
+
+    <div class="pattern-card">
+      <h4>Example 2: automatic error handling</h4>
+      <p>The game shows a “Connection Lost” window, and the tool presses “Reconnect” for you.</p>
+      <div class="step-flow">
+        Step 1: detect “Connection Lost”<span class="arrow">→</span><br>
+        Step 2: click “Reconnect”
+      </div>
+      <p style="color:var(--text-muted);font-size:0.85rem;">Tick “Always monitor” so this rule checks every frame. If nothing is detected it is simply skipped, so it never gets stuck.</p>
+    </div>
+
+    <div class="pattern-card">
+      <h4>Example 3: drink a potion when health is low</h4>
+      <p>When the health number is detected at &lt;= 30%, drink the potion automatically.</p>
+      <div class="step-flow">
+        Step 1: compare (ROI: health area) value &lt;= 30 <span class="arrow">→</span><br>
+        Step 2: key “F1” (the potion hotkey)
+      </div>
+      <p style="color:var(--text-muted);font-size:0.85rem;">The compare step picks the number out of the ROI for you. Set the group to “Run in a loop” so it keeps watching.</p>
+    </div>
+
+    <div class="pattern-card">
+      <h4>Example 4: click an icon button automatically</h4>
+      <p>When a specific icon (a treasure chest, for example) shows up in the game, click it to pick it up.</p>
+      <div class="step-flow">
+        Step 1: match_image (Image: chest screenshot)<span class="arrow">→</span><br>
+        Step 2: click (matched position)
+      </div>
+      <p style="color:var(--text-muted);font-size:0.85rem;">Start tuning the similarity threshold at 0.7. Use “Test match” first to confirm the hit rate, then start it for real.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ Game Tasks ════════════ -->
+<section id="gametasks" class="alt">
+  <div class="container">
+    <h2>Game task showcase</h2>
+    <p class="section-desc">This tool is already used in real daily-task automation for StarSavior.</p>
+    <div class="game-cta">
+      <h4><svg class="ico"><use href="#i-star"/></svg> StarSavior</h4>
+      <p>The complete daily routine (idle farming, dispatch, exploration, shop, friends, mail, PVP, and more) plus helpers for the running-event challenges. Download the task JSON, import it, and it is ready to use — and you can switch parts on or off yourself.</p>
+      <a href="starsavior.html" class="btn btn-primary" style="font-size:0.9rem;padding:0.5rem 1.5rem;">See the full intro and download →</a>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ FAQ ════════════ -->
+<section id="faq">
+  <div class="container">
+    <h2>Frequently asked questions</h2>
+    <p class="section-desc">Worth reading before you start — most questions are answered here.</p>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">Do I need to install Python or any environment?</button>
+      <div class="faq-answer">No. Download <code>OCRTriggerClicker-win-Setup.exe</code> from <a href="https://github.com/Sid-1996/ocr-trigger-clicker/releases/latest">GitHub Releases</a>, install it, and run it.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">Do I need to install any extra program?</button>
+      <div class="faq-answer">No. Mouse and keyboard simulation uses pynput (the Win32 SendInput API) and is built in.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">Which languages can the text recognition handle?</button>
+      <div class="faq-answer">The Traditional Chinese PP-OCRv5 RapidOCR model is built in by default (it also reads English and numbers, and supports Japanese kana and kanji natively); when you switch the interface to English, the English-specific model is used automatically and English accuracy is at its best. To use a different model, replace the model and dictionary files in the <code>custom_models/</code> folder, keeping the same file names.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">How fast is the OCR?</button>
+      <div class="faq-answer">Speed depends on the size of the ROI and on your CPU/GPU. DirectML GPU acceleration is supported (you need a DirectX 12 graphics card).</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">Can it match icons or button images?</button>
+      <div class="faq-answer">Yes. Pick the step type <code>match_image</code> (image matching), capture a picture, and set the similarity threshold.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">Will recording capture everything I do, and how do I start?</button>
+      <div class="faq-answer">Press the “Record actions” button or <kbd>F9</kbd> to start recording, and click through your routine in the game; press <kbd>F9</kbd> again (or press “Stop”) to finish. A dialog appears when you stop, where you can create a new task or merge into an existing one (every recorded segment becomes one group). Recording does not steal focus, so you can keep working.<br><br>
+      ⚠️ Note: this mode <b>records mouse clicks only</b> (left / right / middle button). Key presses, drags, and the scroll wheel are not recorded. If you want to wait for the screen to change while recording, just move more slowly instead of pressing keys.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">Why do some recorded rules wait for text while others wait a fixed time?</button>
+      <div class="faq-answer">During the conversion, every click is judged automatically: a click on text becomes “detect that text, then click” (wait for it to appear, which is more reliable); a click on an icon with no text becomes an image match (match_image) followed by a click; a click on empty space, or one where no feature can be found, becomes a fixed wait followed by a click. All three cases are handled for you — nothing to choose by hand.<br><br>
+      💡 <b>Recording tip</b>: when you click, aim at UI text or an icon — anything with a recognizable feature — because that converts best. Avoid empty space, otherwise it can only become a fixed wait and it tends to click off-target after a resolution change.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">What happens when a rule does not detect any text? Does it get stuck?</button>
+      <div class="faq-answer">
+        It does not get stuck. The steps of a rule run from top to bottom, but if a step fails, the whole rule ends there and every later step is skipped (the default failure handling is “skip this round”, so you do not need to configure anything).
+        <ul>
+          <li>Detection succeeds → the wait runs → the next step continues.</li>
+          <li>Detection fails → the wait and the later actions are skipped, so nothing blocks.</li>
+        </ul>
+        Note: while a wait is counting down, all rules (including background rules) are paused, and only pressing “Stop” can interrupt it.
+      </div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">Why is my rule not running?</button>
+      <div class="faq-answer">
+        A rule may be marked as “cannot run” because of a setup mistake and then skipped as a whole. Common causes are an empty detection keyword or a step type that cannot be recognized.
+        <ul>
+          <li>A blocked rule runs no steps and is not counted as “completed”; one blocked rule does not affect the others.</li>
+          <li>The “Run log” in the lower right lists the reason (the same problem is reported once, not spammed every frame); in foreground mode you also get a pop-up, while background rules only write to the log.</li>
+          <li>If every rule in a <strong>parallel (∥)</strong> group is blocked, the group keeps waiting — it does not pretend to be finished and does not move on.</li>
+          <li>The test run (Dry Run) also says clearly that it “will not run because of a setup error” instead of pretending to succeed.</li>
+        </ul>
+        Fix: correct the rule (for example, fill in the detection keyword) → save → the task reloads and re-checks automatically, and it runs normally once it is valid again. A blocked rule never repairs itself.
+      </div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">Can several rules run at the same time?</button>
+      <div class="faq-answer">Rules inside a group run one after another, only one at a time. Rules with always-on monitoring run every frame, no matter where they sit in the group order.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">What is the difference between sequential and parallel?</button>
+      <div class="faq-answer">
+        <strong>Sequential (↻)</strong>: it starts from the first rule and waits there if it does not trigger (it keeps retrying); only when it triggers does it move to the next one. Think of a queue.<br>
+        <span style="color:var(--text-muted);font-size:0.85rem;">💡 What counts as “triggered”: making a real action (click / key / drag / scroll wheel), or using on_fail “skip this rule (advance)” to mark it as done and move on. Only “notify(notify)” is not an action — such a rule keeps notifying and stays where it is.</span><br>
+        <strong>Parallel (∥)</strong>: every frame it scans all rules from the start, does the first one that matches, and ends the round when it is done. Think of a race.
+      </div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">How do I make the program do A first and then B?</button>
+      <div class="faq-answer">Put rule A before rule B (use “Run in order” inside the same group) — the pointer only reaches B after A has triggered. Or put them in different groups and place group A before group B.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">Where are my rule settings stored?</button>
+      <div class="faq-answer">The settings and the task data live in <code>%APPDATA%ocr-trigger-clicker</code>, so they survive even if you delete the exe.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">Will the same setup work on other resolutions?</button>
+      <div class="faq-answer">
+        Coordinates are always stored as a ratio of the window, so <strong>as long as the game window keeps the same aspect ratio</strong> (games usually lock it), the same setup works across resolutions with the same ratio — for example 1920×1080 and 1600×900 need no changes at all.<br><br>
+        ⚠️ With a <strong>different aspect ratio</strong> the game UI rearranges itself, the ROI and click positions shift, and you have to pick the area again.<br>
+        ⚠️ <strong>Image matching has limits</strong>: match_image searches a scale range of roughly 0.5~2×, so a huge resolution gap may fail to find it; text detection (OCR) has no such limit.<br>
+        💡 Compatibility is based on the <strong>source resolution</strong> of the task: a task you build at your own resolution is the most stable. Before importing a task shared by someone else, check that the source aspect ratio matches yours (and please write the source resolution down when you share a task). Keep your Windows display scaling the same as when you built the task.
+      </div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">The game does not react. What should I do?</button>
+      <div class="faq-answer">Try <strong>right-click → Run as administrator</strong>. Some games only accept simulated input when they run with administrator rights.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">Can it run in the background while I do other things?</button>
+      <div class="faq-answer">Yes. Choose “Background mode” (Frida injection) in the preferences and the tool switches to PrintWindow screenshots plus Frida-injected clicks and key presses. The target window may be covered by other windows (but it <strong>cannot be minimized</strong>), and there is zero cursor movement and no focus stealing.<br><br>
+        ⚠️ If the game refuses to work in the background — which is the case for most <strong>Unity</strong> games — that is a <strong>limitation of the game itself</strong>, not a problem with the tool: Unity draws the screen directly on the GPU (it does not go through the PrintWindow-compatible drawing path), and it takes input through its own low-level input system (it does not accept old-style window messages such as PostMessage), so in the background the screen cannot be captured and the clicks cannot get in. When you hit this, switch to <strong>hybrid mode</strong>: detection runs in the background with zero disturbance, and only when a click or a key is needed does the game come to the front (if it is already in front, it acts directly); afterwards your original window and mouse position are restored. It fits low-frequency actions — for example, while the game auto-fights through the main story and you only need to click “Next” after a stage clears. Write the rule and you can leave it running while you do something else. If the actions are very frequent, plain foreground mode is usually smoother.<br><br>
+        A real example: <strong>Brown Dust 2</strong> (Unity) allows background mouse clicks, but background key presses are blocked by the game — mouse and keyboard are verified separately, so background mouse working <strong>does not mean</strong> the keyboard works (some games only accept keyboard input when the window is focused).</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question" aria-expanded="false">The background screenshot is all black?</button>
+      <div class="faq-answer">Some games (for example Wuthering Waves) refuse to hand their screen to PrintWindow when the tool is <strong>not running as administrator</strong>. The result is a completely black screenshot and no text is detected. Fix: <strong>close the tool → right-click → Run as administrator</strong> to reopen it. You can also set the shortcut to “Always run as administrator”.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ Requirements ════════════ -->
+<section id="requirements" class="alt">
+  <div class="container">
+    <h2>System requirements</h2>
+    <p class="section-desc">Almost nothing to prepare.</p>
+    <div class="req-grid">
+      <div class="req-card">
+        <div class="req-icon"><svg class="ico-lg"><use href="#i-monitor"/></svg></div>
+        <h4>Operating system</h4>
+        <p>Windows 10 / 11 (64-bit)</p>
+      </div>
+      <div class="req-card">
+        <div class="req-icon"><svg class="ico-lg"><use href="#i-package"/></svg></div>
+        <h4>Installation</h4>
+        <p>Download Setup.exe, install it, updates are automatic</p>
+      </div>
+      <div class="req-card">
+        <div class="req-icon"><svg class="ico-lg"><use href="#i-zap"/></svg></div>
+        <h4>GPU (optional)</h4>
+        <p>DirectX 12 speeds up OCR</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ Download ════════════ -->
+<section id="download">
+  <div class="container">
+    <h2>Download</h2>
+    <p class="section-desc">The latest stable version — feel free to download it or contribute to the source.</p>
+    <div class="download-box">
+      <div class="version" id="dl-version">v0.4.8</div>
+      <div class="meta">Windows 10/11 64-bit · Installer with auto-update</div>
+      <div class="actions">
+        <a href="https://github.com/Sid-1996/ocr-trigger-clicker/releases/latest/download/OCRTriggerClicker-win-Setup.exe" target="_blank" class="btn btn-primary">Download the latest version</a>
+        <a href="https://github.com/Sid-1996/ocr-trigger-clicker/releases" target="_blank" class="btn btn-outline">All versions</a>
+        <a href="https://github.com/Sid-1996/ocr-trigger-clicker/archive/refs/heads/master.zip" target="_blank" class="btn btn-outline">Source code ZIP</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ Support ════════════ -->
+<section id="support">
+  <div class="container">
+    <h2><svg class="ico"><use href="#i-coffee"/></svg> Support</h2>
+    <p class="section-desc">If this tool helps you, you are welcome to support me in whatever way you like.</p>
+    <div style="text-align:center;">
+      <a href="https://p.ecpay.com.tw/E0E3A" target="_blank" style="display:inline-block;margin:0.3rem;"><img src="https://img.shields.io/badge/ECPAY-BuyMeACoffee-238636?style=for-the-badge" alt="ECPAY"></a>
+      <a href="https://www.paypal.com/ncp/payment/9TGC4B3MYM9A6" target="_blank" style="display:inline-block;margin:0.3rem;"><img src="https://img.shields.io/badge/PayPal-BuyMeACoffee-00457C?style=for-the-badge" alt="PayPal"></a>
+      <a href="https://afdian.com/a/sid-1996" target="_blank" style="display:inline-block;margin:0.3rem;"><img src="https://img.shields.io/badge/Afdian-SupportTheDev-EA4AAA?style=for-the-badge" alt="Afdian"></a>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ Footer ════════════ -->
+<footer>
+  <div class="container">
+    <div class="links">
+      <a href="https://github.com/Sid-1996/ocr-trigger-clicker" target="_blank">GitHub</a>
+      <a href="https://github.com/Sid-1996/ocr-trigger-clicker/releases" target="_blank">Releases</a>
+      <a href="https://github.com/Sid-1996/ocr-trigger-clicker/issues" target="_blank">Issues</a>
+      <a href="https://github.com/Sid-1996/ocr-trigger-clicker/discussions" target="_blank">Discussions</a>
+      <a href="starsavior.html">StarSavior tasks</a>
+      <a href="https://github.com/Sid-1996/ocr-trigger-clicker/blob/master/LICENSE" target="_blank">License</a>
+      <a href="index.html" class="lang-switch" data-set-lang="zh" hreflang="zh-TW" title="切換為繁體中文">中文</a>
+    </div>
+    <p style="max-width:720px;margin:0 auto 0.8rem;font-size:0.78rem;color:var(--text-muted);line-height:1.6;">⚠️ Disclaimer: this tool is meant for automating repetitive actions for personal use. Before you use it, please check the terms of service of the target game or software and the laws where you live; the author and the contributors cannot be held responsible for account risks, losses, or third-party disputes caused by using this tool.</p>
+    <p>&copy; 2024–2026 Sid · Released under the AGPLv3 License</p>
+  </div>
+</footer>
+
+<button id="back-top" type="button" aria-label="Back to top">↑</button>
+
+<!-- ════════════ Lightbox ════════════ -->
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged screenshot view" onclick="this.classList.remove('show')">
+  <button class="lb-btn" id="lb-prev" type="button" aria-label="Previous image">‹</button>
+  <img src="" alt="">
+  <button class="lb-btn" id="lb-next" type="button" aria-label="Next image">›</button>
+  <div id="lb-cap"></div>
+
+<script>
+// ── Remember the user's language choice so the auto-redirect stops interfering ──
+document.addEventListener('click', function (e) {
+  var el = e.target.closest ? e.target.closest('[data-set-lang]') : null;
+  if (!el) return;
+  try { localStorage.setItem('otc_site_lang', el.getAttribute('data-set-lang')); } catch (err) {}
+});
+// ── Dynamic version ──
+fetch('https://raw.githubusercontent.com/Sid-1996/ocr-trigger-clicker/master/_version.py')
+  .then(function(r) { return r.text(); })
+  .then(function(t) {
+    var m = t.match(/__version__\s*=\s*"([^"]+)"/);
+    var ver = m ? m[1] : "";
+    if (!ver) return;
+    var el1 = document.getElementById('hero-version');
+    var el2 = document.getElementById('dl-version');
+    if (el1) el1.textContent = 'v' + ver;
+    if (el2) el2.textContent = 'v' + ver;
+  })
+  .catch(function() {});
+
+// ── Lightbox: close with Esc ──
+var lightbox = document.getElementById('lightbox');
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape' && lightbox.classList.contains('show')) lightbox.classList.remove('show');
+});
+
+// ── FAQ accordion ──
+document.querySelectorAll('.faq-question').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    var expanded = btn.getAttribute('aria-expanded') === 'true';
+    btn.setAttribute('aria-expanded', !expanded);
+    btn.nextElementSibling.classList.toggle('open');
+  });
+});
+
+// ── Path cards ──
+var sections = {
+  guide: document.getElementById('guide'),
+  tools: document.getElementById('tools'),
+  patterns: document.getElementById('patterns'),
+  examples: document.getElementById('examples'),
+  faq: document.getElementById('faq'),
+  gametasks: document.getElementById('gametasks')
+};
+function scrollToTarget(el) {
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+document.querySelectorAll('.path-card').forEach(function(card) {
+  card.onclick = function() {
+    var target = this.getAttribute('data-target');
+    scrollToTarget(sections[target]);
+    document.querySelectorAll('.path-card').forEach(function(node) {
+      node.classList.toggle('active', node === card);
+    });
+  };
+});
+
+// ── Feature cards ──
+document.querySelectorAll('.feature-card').forEach(function(card) {
+  card.onclick = function() {
+    var id = this.getAttribute('data-target');
+    scrollToTarget(id ? document.getElementById(id) : null);
+  };
+});
+
+// ── Screenshot lightbox (left/right + arrow keys) ──
+var shotImgs = Array.prototype.slice.call(document.querySelectorAll('.screenshot'));
+var shotIdx = 0;
+function showShot(i) {
+  shotIdx = (i + shotImgs.length) % shotImgs.length;
+  var img = shotImgs[shotIdx];
+  var lbImg = lightbox.querySelector('img');
+  lbImg.src = img.src; lbImg.alt = img.alt;
+  var cap = img.closest('figure') ? img.closest('figure').querySelector('figcaption') : null;
+  document.getElementById('lb-cap').textContent = cap ? cap.textContent : img.alt;
+  lightbox.classList.add('show');
+}
+shotImgs.forEach(function(img, i) { img.onclick = function() { showShot(i); }; });
+document.getElementById('lb-prev').addEventListener('click', function(e) { e.stopPropagation(); showShot(shotIdx - 1); });
+document.getElementById('lb-next').addEventListener('click', function(e) { e.stopPropagation(); showShot(shotIdx + 1); });
+document.addEventListener('keydown', function(e) {
+  if (!lightbox.classList.contains('show')) return;
+  if (e.key === 'ArrowLeft') showShot(shotIdx - 1);
+  if (e.key === 'ArrowRight') showShot(shotIdx + 1);
+});
+
+// ── Make it come alive ──
+var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Hero parallax (the aurora follows the mouse)
+var hero = document.querySelector('.hero');
+if (hero && !reducedMotion) {
+  hero.addEventListener('pointermove', function(e) {
+    var r = hero.getBoundingClientRect();
+    hero.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5).toFixed(3));
+    hero.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5).toFixed(3));
+  });
+}
+
+// Number count-up
+function countUp(el) {
+  var target = parseInt(el.getAttribute('data-count'), 10);
+  var suffix = el.textContent.replace(/^\d+/, '');
+  if (reducedMotion || !target) { el.textContent = target + suffix; return; }
+  var t0 = null;
+  function tick(ts) {
+    if (!t0) t0 = ts;
+    var p = Math.min((ts - t0) / 900, 1);
+    el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))) + suffix;
+    if (p < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+document.querySelectorAll('[data-count]').forEach(countUp);
+
+// Scroll reveal
+var revealEls = document.querySelectorAll('section:not(.hero) .container > *, .feature-card, .path-card, .pattern-card, .principle-card, .req-card, .faq-item, .screenshot, .download-box');
+if ('IntersectionObserver' in window && !reducedMotion) {
+  revealEls.forEach(function(el, i) { el.classList.add('reveal'); });
+  var revealIO = new IntersectionObserver(function(entries) {
+    entries.forEach(function(en) {
+      if (!en.isIntersecting) return;
+      var sibs = Array.prototype.slice.call(en.target.parentNode.children);
+      en.target.style.animationDelay = (Math.min(sibs.indexOf(en.target), 5) * 70) + 'ms';
+      en.target.classList.add('in');
+      revealIO.unobserve(en.target);
+    });
+  }, { threshold: .12 });
+  revealEls.forEach(function(el) { revealIO.observe(el); });
+}
+
+// Card spotlight
+document.addEventListener('pointermove', function(e) {
+  var card = e.target.closest ? e.target.closest('.feature-card,.path-card,.pattern-card,.principle-card,.req-card') : null;
+  if (!card) return;
+  var r = card.getBoundingClientRect();
+  card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+  card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+}, { passive: true });
+
+// Scroll: progress bar + nav shadow + back to top (rAF throttled)
+var progressBar = document.getElementById('scroll-progress');
+var backTop = document.getElementById('back-top');
+var navEl = document.querySelector('nav');
+var ticking = false;
+function onScroll() {
+  var max = document.documentElement.scrollHeight - window.innerHeight;
+  progressBar.style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + '%';
+  navEl.classList.toggle('scrolled', window.scrollY > 10);
+  backTop.classList.toggle('show', window.scrollY > 600);
+  ticking = false;
+}
+window.addEventListener('scroll', function() {
+  if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
+}, { passive: true });
+onScroll();
+backTop.addEventListener('click', function() { window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); });
+
+// Scrollspy: which section is in view
+var spyLinks = {};
+document.querySelectorAll('nav ul li a[href^="#"]').forEach(function(a) { spyLinks[a.getAttribute('href').slice(1)] = a; });
+if ('IntersectionObserver' in window) {
+  var spyIO = new IntersectionObserver(function(entries) {
+    entries.forEach(function(en) {
+      if (!en.isIntersecting) return;
+      Object.keys(spyLinks).forEach(function(k) { spyLinks[k].classList.toggle('active', k === en.target.id); });
+    });
+  }, { rootMargin: '-35% 0px -55% 0px' });
+  Object.keys(spyLinks).forEach(function(id) { var s = document.getElementById(id); if (s) spyIO.observe(s); });
+}
+
+// ── Interactive demo ──
+var demoStage = document.getElementById('demo-stage');
+var demoLog = document.getElementById('demo-log');
+var demoStatus = document.getElementById('demo-status');
+var demoBbox = document.getElementById('demo-bbox');
+var demoCursor = document.getElementById('demo-cursor');
+var demoRipple = document.getElementById('demo-ripple');
+var demoModal = document.getElementById('mock-modal');
+var demoKey = 'start';
+var demoToken = 0;
+var DEMO = {
+  start:     { el: 'mock-start',     word: 'Start Mission', conf: '0.98' },
+  reward:    { el: 'mock-reward',    word: 'Claim Reward', conf: '0.96' },
+  reconnect: { el: 'mock-reconnect', word: 'Reconnect', conf: '0.99', modal: true, detectWord: 'Connection Lost' }
+};
+function sleep(ms, token) { return new Promise(function(res) { setTimeout(function() { res(token === demoToken); }, ms); }); }
+function demoAddLog(html, cls) {
+  var d = document.createElement('div');
+  d.className = 'li' + (cls ? ' ' + cls : '');
+  d.innerHTML = html;
+  demoLog.appendChild(d);
+  demoLog.scrollTop = demoLog.scrollHeight;
+}
+function runDemo() {
+  var cfg = DEMO[demoKey];
+  var token = ++demoToken;
+  var target = document.getElementById(cfg.el);
+  demoBbox.classList.remove('show');
+  demoModal.classList.toggle('show', !!cfg.modal);
+  demoLog.querySelectorAll('.li:not(.dim)').forEach(function(n) { n.remove(); });
+  demoCursor.style.left = '18%'; demoCursor.style.top = '78%';
+  demoStatus.textContent = 'Scanning the screen for “' + (cfg.detectWord || cfg.word) + '”…';
+  function finish() {
+    demoAddLog('[Done] <span class="ok">Rule finished, moving on to the next one</span>', 'ok');
+    demoStatus.textContent = 'Demo finished: detected “' + cfg.word + '” (confidence ' + cfg.conf + ') and clicked it. The real tool works the same way, it just looks at your own game screen.';
+    document.getElementById('demo-play').textContent = '↻ Play again';
+  }
+  function placeBbox() {
+    var sr = demoStage.getBoundingClientRect(), tr = target.getBoundingClientRect();
+    demoBbox.style.left = (tr.left - sr.left - 5) + 'px';
+    demoBbox.style.top = (tr.top - sr.top - 5) + 'px';
+    demoBbox.style.width = (tr.width + 10) + 'px';
+    demoBbox.style.height = (tr.height + 10) + 'px';
+    document.getElementById('demo-bbox-label').textContent = cfg.word + ' · ' + cfg.conf;
+    demoBbox.classList.add('show');
+    return { x: tr.left - sr.left + tr.width / 2, y: tr.top - sr.top + tr.height / 2 };
+  }
+  if (reducedMotion) {
+    placeBbox();
+    demoAddLog('[OCR] ✓ “' + (cfg.detectWord || cfg.word) + '” confidence ' + cfg.conf);
+    demoAddLog('[Action] click “' + cfg.word + '” @text center', 'act');
+    finish();
+    return;
+  }
+  (async function() {
+    demoStage.classList.add('scanning');
+    if (!await sleep(1200, token)) return;
+    demoStage.classList.remove('scanning');
+    demoAddLog('[OCR] ✓ Detected “' + (cfg.detectWord || cfg.word) + '” confidence ' + cfg.conf);
+    var c = placeBbox();
+    if (!await sleep(450, token)) return;
+    demoCursor.style.left = c.x + 'px'; demoCursor.style.top = c.y + 'px';
+    if (!await sleep(620, token)) return;
+    demoRipple.style.left = c.x + 'px'; demoRipple.style.top = c.y + 'px';
+    demoRipple.classList.remove('go'); void demoRipple.offsetWidth; demoRipple.classList.add('go');
+    target.classList.add('pressed');
+    demoAddLog('[Action] click “' + cfg.word + '” @text center', 'act');
+    if (!await sleep(420, token)) return;
+    target.classList.remove('pressed');
+    if (cfg.modal) { demoModal.classList.remove('show'); demoBbox.classList.remove('show'); }
+    finish();
+  })();
+}
+document.querySelectorAll('.demo-chip').forEach(function(chip) {
+  chip.addEventListener('click', function() {
+    document.querySelectorAll('.demo-chip').forEach(function(n) { n.classList.toggle('active', n === chip); });
+    demoKey = chip.getAttribute('data-demo');
+    runDemo();
+  });
+});
+document.getElementById('demo-play').addEventListener('click', runDemo);
+if ('IntersectionObserver' in window && !reducedMotion) {
+  var demoIO = new IntersectionObserver(function(entries) {
+    entries.forEach(function(en) {
+      if (en.isIntersecting) { runDemo(); demoIO.disconnect(); }
+    });
+  }, { threshold: .35 });
+  demoIO.observe(document.getElementById('demo'));
+}
+</script>
+</body>
+</html>

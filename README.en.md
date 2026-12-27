@@ -32,7 +32,7 @@
 
 <p align="center">
   <img src="https://sid-1996.github.io/ocr-trigger-clicker/images/readme-ocr-demo.svg" alt="Animation demo: scanning the game screen, detecting 'Claim Reward', and clicking it automatically, with the execution log updating alongside" width="880"><br>
-  <em>How it works (animation): scan → detect text → auto-click — <a href="https://sid-1996.github.io/ocr-trigger-clicker/#demo">try the interactive demo on the website and pick your own target</a></em>
+  <em>How it works (animation): scan → detect text → auto-click — <a href="https://sid-1996.github.io/ocr-trigger-clicker/index.en.html#demo">try the interactive demo on the website and pick your own target</a></em>
 </p>
 
 <br>
@@ -123,7 +123,7 @@ This tool is intended for personal automation of repetitive operations. Before u
 <details>
 <summary><strong>📖 More info</strong></summary>
 
-- 📖 [Documentation site](https://sid-1996.github.io/ocr-trigger-clicker/) — tutorials, examples, FAQ
+- 📖 [Documentation site](https://sid-1996.github.io/ocr-trigger-clicker/index.en.html) — tutorials, examples, FAQ (English site; the Chinese one is at [繁體中文](https://sid-1996.github.io/ocr-trigger-clicker/))
 - 📂 [Task file sharing](https://github.com/Sid-1996/ocr-trigger-clicker/discussions/categories/%E4%BB%BB%E5%8B%99%E6%AA%94%E6%A1%88%E5%88%86%E4%BA%AB) — download ready-made scripts
 - 💬 [GitHub Discussions](https://github.com/Sid-1996/ocr-trigger-clicker/discussions) — community & ideas
 - 🐛 [Issues](https://github.com/Sid-1996/ocr-trigger-clicker/issues) — bug reports & feature requests
