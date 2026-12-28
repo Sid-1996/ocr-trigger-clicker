@@ -3001,7 +3001,7 @@ class MainLoop:
             return
         pending: dict[str, object] = {}
         pool = getattr(self, "_prematch_pool", None)
-        if pool is not None or len(group.rule_ids) >= 2:
+        if len(group.rule_ids) >= 2:
             if pool is None:
                 pool = ThreadPoolExecutor(max_workers=min(8, max(1, os.cpu_count() or 1)))
                 self._prematch_pool = pool
@@ -3039,6 +3039,9 @@ class MainLoop:
                     )
                 except RuntimeError:
                     # 池已被外部 shutdown：本幀退回循序匹配，不讓主循環掛掉
+                    for f in pending.values():
+                        f.cancel()
+                    pending.clear()
                     break
 
         triggered = False
@@ -3052,7 +3055,7 @@ class MainLoop:
             if rid in pending:
                 fut = pending[rid]
                 try:
-                    r_ctx.prematch = {0: fut.result()}
+                    r_ctx.prematch = {0: fut.result(timeout=30)}
                 except Exception:
                     r_ctx.prematch = None
             self._process_counter += 1
