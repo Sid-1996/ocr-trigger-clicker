@@ -255,9 +255,11 @@ def _color_match_fraction(
     if region_bgr is None or region_bgr.size == 0 or region_bgr.ndim != 3:
         return 0.0
     target = np.array([rgb[2], rgb[1], rgb[0]], dtype=np.int16)
-    diff = np.abs(region_bgr.astype(np.int16) - target)
-    matched = np.all(diff <= max(0, min(255, int(tolerance))), axis=2)
-    return float(matched.mean())
+    tol = max(0, min(255, int(tolerance)))
+    lower = np.clip(target - tol, 0, 255).astype(np.uint8)
+    upper = np.clip(target + tol, 0, 255).astype(np.uint8)
+    matched = cv2.inRange(region_bgr, lower, upper)
+    return float(np.count_nonzero(matched)) / matched.size
 
 
 def _crop_hash(crop: np.ndarray) -> bytes:
