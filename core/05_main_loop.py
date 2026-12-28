@@ -875,8 +875,7 @@ class MainLoop:
 
     def _update_has_detect(self):
         self._has_detect_rules = any(
-            r.enabled and (any(s.type in ("detect", "match_image") for s in r.steps))
-            for r in self._rules
+            r.enabled and any(self._is_detect_step(s) for s in r.steps) for r in self._rules
         )
 
     def _should_process_static_frame(self) -> bool:

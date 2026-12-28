@@ -1439,6 +1439,33 @@ def test_should_process_static_frame():
     assert not ml._should_process_static_frame()
 
 
+@pytest.mark.parametrize(
+    ("step_type", "params", "expected"),
+    [
+        ("compare", {}, True),
+        ("color_detect", {}, True),
+        ("sum", {"gate": True}, True),
+        ("sum", {}, False),
+    ],
+)
+def test_should_process_static_frame_step_types(step_type, params, expected):
+    ml = _make_ml()
+    ml._rules = [
+        Rule(
+            id="r_x",
+            name="x",
+            enabled=True,
+            steps=[Step(type=step_type, params=params)],
+        ),
+    ]
+    ml._rule_map = {r.id: r for r in ml._rules}
+    ml._groups = [RuleGroup(id="g1", name="G1", rule_ids=["r_x"])]
+    ml.set_active_groups(["g1"])
+    ml._rule_in_group_ptr = 0
+    ml._update_has_detect()
+    assert ml._should_process_static_frame() is expected
+
+
 def test_loop_triggers_rule_on_second_static_game_frame(monkeypatch):
     frame_path = Path(__file__).parent / "data" / "starsavior_training_live.png"
     frame = cv2.imread(str(frame_path))
