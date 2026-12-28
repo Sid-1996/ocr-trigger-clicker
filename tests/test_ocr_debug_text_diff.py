@@ -46,6 +46,14 @@ def _frame(h=20, w=30, value=100):
     return np.full((h, w, 3), value, dtype=np.uint8)
 
 
+def _patch_executor(monkeypatch, fake_submit):
+    """以假 executor 取代模組層級 executor。
+
+    逾時會整組換掉 executor，所以 patch 模組屬性而非舊 executor 實例的方法。
+    """
+    monkeypatch.setattr(_engine, "_ocr_executor", SimpleNamespace(submit=fake_submit))
+
+
 # ── A. OCR API compatibility ─────────────────────────────────────────────
 
 
@@ -54,7 +62,7 @@ def test_recognize_keeps_list_contract(monkeypatch):
         def result(self, timeout=None):
             return ([([[0, 0], [5, 0], [5, 5], [0, 5]], "OK", 0.9)], None)
 
-    monkeypatch.setattr(_engine._ocr_executor, "submit", lambda fn, *a: FakeFuture())
+    _patch_executor(monkeypatch, lambda fn, *a: FakeFuture())
     monkeypatch.setattr(_engine, "_reset_ocr_failures", lambda: None)
     monkeypatch.setattr(_engine, "_incr_ocr_failure", lambda: None)
     monkeypatch.setattr(
@@ -75,7 +83,7 @@ def test_recognize_detailed_empty_success_is_ok_not_failure(monkeypatch):
         def result(self, timeout=None):
             return ([], None)
 
-    monkeypatch.setattr(_engine._ocr_executor, "submit", lambda fn, *a: FakeFuture())
+    _patch_executor(monkeypatch, lambda fn, *a: FakeFuture())
     outcome = _engine.recognize_detailed(_frame(), min_confidence=0.25)
     assert outcome.status == "ok"
     assert outcome.results == []
@@ -89,7 +97,16 @@ def test_recognize_detailed_timeout_is_distinguishable(monkeypatch):
         def result(self, timeout=None):
             raise FutureTimeout()
 
-    monkeypatch.setattr(_engine._ocr_executor, "submit", lambda fn, *a: FakeFuture())
+        def cancel(self):
+            return False
+
+    _patch_executor(monkeypatch, lambda fn, *a: FakeFuture())
+    # 逾時會換新 executor；測試內沿用同一個假 executor，避免真的跑引擎
+    monkeypatch.setattr(
+        _engine,
+        "_DaemonSerialExecutor",
+        lambda: SimpleNamespace(submit=lambda fn, *a: FakeFuture()),
+    )
     monkeypatch.setattr(_engine, "_incr_ocr_failure", lambda: None)
     outcome = _engine.recognize_detailed(_frame())
     assert outcome.status == "timeout"
@@ -102,7 +119,7 @@ def test_recognize_detailed_error_is_distinguishable(monkeypatch):
         def result(self, timeout=None):
             raise RuntimeError("engine exploded")
 
-    monkeypatch.setattr(_engine._ocr_executor, "submit", lambda fn, *a: FakeFuture())
+    _patch_executor(monkeypatch, lambda fn, *a: FakeFuture())
     monkeypatch.setattr(_engine, "_incr_ocr_failure", lambda: None)
     outcome = _engine.recognize_detailed(_frame())
     assert outcome.status == "error"
@@ -123,7 +140,7 @@ def test_recognize_detailed_none_rows_is_error(monkeypatch):
         def result(self, timeout=None):
             return (None, None)
 
-    monkeypatch.setattr(_engine._ocr_executor, "submit", lambda fn, *a: FakeFuture())
+    _patch_executor(monkeypatch, lambda fn, *a: FakeFuture())
     outcome = _engine.recognize_detailed(_frame())
     assert outcome.status == "error"
     assert outcome.reason == "empty_result"
@@ -149,7 +166,7 @@ def test_outcome_is_not_polluted_by_concurrent_calls(monkeypatch):
     def fake_submit(fn, *a, **k):
         return FakeFuture(payloads[len(results)])
 
-    monkeypatch.setattr(_engine._ocr_executor, "submit", fake_submit)
+    _patch_executor(monkeypatch, fake_submit)
     monkeypatch.setattr(_engine, "_reset_ocr_failures", lambda: None)
 
     def call(name):
@@ -174,9 +191,8 @@ def test_timeout_does_not_cancel_executor_work(monkeypatch):
             events.append("wait")
             return (None, None)
 
-    monkeypatch.setattr(
-        _engine._ocr_executor,
-        "submit",
+    _patch_executor(
+        monkeypatch,
         lambda fn, *a: (events.append("ran"), _time.sleep(0.01), FakeFuture())[2],
     )
     outcome = _engine.recognize_detailed(_frame())

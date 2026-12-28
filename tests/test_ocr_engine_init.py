@@ -130,3 +130,67 @@ def test_init_engine_keeps_production_kwargs(build_spy):
     assert kwargs["rec_img_shape"] == [3, 48, 320]
     assert kwargs["rec_batch_num"] == 1
     assert kwargs["provider"] == ["DmlExecutionProvider", "CPUExecutionProvider"]
+
+
+def test_timeout_discards_engine_and_recovers(monkeypatch):
+    """H2：推論逾時後丟棄引擎並換 executor，下一次呼叫在新引擎上成功。"""
+    import threading
+
+    released = threading.Event()
+    calls = {"n": 0}
+
+    class FakeEngine:
+        def __call__(self, img, use_cls=False):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                released.wait(5)
+            return ([], None)
+
+    monkeypatch.setattr(_ocr, "_OCR_TIMEOUT", 0.05)
+    monkeypatch.setattr(_ocr, "_engine", FakeEngine())
+    monkeypatch.setattr(_ocr, "_ocr_executor", _ocr._DaemonSerialExecutor())
+    monkeypatch.setattr(_ocr, "_OCR_FAILURE_COUNT", 0)
+    monkeypatch.setattr(_ocr, "init_engine", lambda: setattr(_ocr, "_engine", FakeEngine()))
+    monkeypatch.setattr(_ocr, "_reset_ocr_failures", lambda: None)
+
+    frame = np.full((20, 30, 3), 100, dtype=np.uint8)
+    try:
+        first = _ocr.recognize_detailed(frame)
+        assert first.status == "timeout"
+        assert _ocr._engine is None
+        second = _ocr.recognize_detailed(frame)
+        assert second.status == "ok"
+        assert calls["n"] == 2
+    finally:
+        released.set()
+
+
+def test_failure_restart_not_blocked_by_inflight_inference(monkeypatch):
+    """H2：推論卡住時 _incr_ocr_failure 不得被 _engine_lock 卡死。"""
+    import threading
+
+    started = threading.Event()
+    released = threading.Event()
+    builds: list[int] = []
+
+    class HungEngine:
+        def __call__(self, img, use_cls=False):
+            started.set()
+            released.wait(5)
+            return ([], None)
+
+    monkeypatch.setattr(_ocr, "_engine", HungEngine())
+    monkeypatch.setattr(_ocr, "init_engine", lambda: builds.append(1))
+    monkeypatch.setattr(_ocr, "_OCR_HEALTH_CALLBACK", None)
+    monkeypatch.setattr(_ocr, "_OCR_FAILURE_COUNT", _ocr._OCR_MAX_FAILURES - 1)
+
+    frame = np.zeros((8, 8, 3), dtype=np.uint8)
+    worker = threading.Thread(target=_ocr._run_engine, args=(frame, False), daemon=True)
+    worker.start()
+    assert started.wait(2)
+    try:
+        assert _ocr._incr_ocr_failure() is True
+        assert builds == [1]
+    finally:
+        released.set()
+    worker.join(timeout=2)

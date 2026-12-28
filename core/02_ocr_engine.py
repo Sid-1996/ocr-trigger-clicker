@@ -1,7 +1,8 @@
 import logging
+import queue
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
@@ -14,7 +15,42 @@ from rapidocr_onnxruntime import RapidOCR
 
 _engine = None
 _engine_lock = threading.RLock()
-_ocr_executor = ThreadPoolExecutor(max_workers=1)
+
+
+class _DaemonSerialExecutor:
+    """單一 daemon 執行緒，依提交順序序列化執行 OCR 推論。
+
+    為何不用 ThreadPoolExecutor：它的 worker 是非 daemon，推論一旦卡死，逾時後
+    棄用的舊執行緒仍會在程式結束時被 atexit join，導致工具關不掉。這裡的
+    worker 是 daemon，不阻塞行程結束；submit(fn, *args) -> Future 介面相同。
+    """
+
+    def __init__(self):
+        self._tasks: queue.SimpleQueue = queue.SimpleQueue()
+        self._worker: threading.Thread | None = None
+        self._start_lock = threading.Lock()
+
+    def submit(self, fn, *args) -> Future:
+        fut: Future = Future()
+        self._tasks.put((fut, fn, args))
+        with self._start_lock:
+            if self._worker is None or not self._worker.is_alive():
+                self._worker = threading.Thread(target=self._run, name="ocr-worker", daemon=True)
+                self._worker.start()
+        return fut
+
+    def _run(self):
+        while True:
+            fut, fn, args = self._tasks.get()
+            if not fut.set_running_or_notify_cancel():
+                continue
+            try:
+                fut.set_result(fn(*args))
+            except BaseException as exc:  # noqa: BLE001 — 原樣傳回呼叫端
+                fut.set_exception(exc)
+
+
+_ocr_executor = _DaemonSerialExecutor()
 _ORIGINAL_SESSION_OPTIONS: type | None = None
 _DEFAULT_DET_LIMIT_SIDE_LEN = 480
 _DEFAULT_MAX_SIDE_LEN = 480
@@ -299,14 +335,26 @@ def _rescale_box(box, scale: float):
 
 
 def _run_engine(img, use_cls):
+    # 鎖只包引擎的建立/取得，不包推論：推論卡死時 _incr_ocr_failure 仍能拿到鎖，
+    # 不會讓主執行緒永久死鎖。同一引擎實例仍只由單一 worker 執行緒使用
+    # （RapidOCR 內部有可變狀態，實測同實例併發會回錯結果）。
     with _engine_lock:
         if _engine is None:
             init_engine()
-        result = _engine(img, use_cls=use_cls)
-        return result
+        engine = _engine
+    return engine(img, use_cls=use_cls)
 
 
 _OCR_TIMEOUT = 30
+
+
+def _abandon_ocr_worker() -> None:
+    """逾時代表引擎可能已卡死：丟棄引擎並換掉 executor，讓下一次呼叫在新執行緒
+    上重建引擎（舊執行緒仍持有舊引擎參考，不會與新引擎共用實例）。"""
+    global _engine, _ocr_executor
+    with _engine_lock:
+        _engine = None
+    _ocr_executor = _DaemonSerialExecutor()
 
 
 def _recognize_impl(
@@ -329,6 +377,8 @@ def _recognize_impl(
     try:
         result = future.result(timeout=_OCR_TIMEOUT)
     except FutureTimeout:
+        future.cancel()
+        _abandon_ocr_worker()
         _incr_ocr_failure()
         return OcrCallOutcome([], "timeout", "")
     except Exception as exc:
