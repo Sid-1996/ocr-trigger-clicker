@@ -219,16 +219,16 @@ def match_template(
         tmpl_name = "inline"
         if template_bgr is None:
             log.warning("模板 base64 解碼失敗")
-            return []
+            return ([], -1.0) if return_best else []
     else:
         resolved = _resolve_template(template_path)
         if resolved is None:
             log.warning("模板檔案不存在: %s", template_path)
-            return []
+            return ([], -1.0) if return_best else []
         template_bgr = cv2.imread(str(resolved), cv2.IMREAD_COLOR)
         if template_bgr is None:
             log.warning("模板讀取失敗: %s", resolved)
-            return []
+            return ([], -1.0) if return_best else []
         tmpl_name = Path(template_path).stem
 
     if not match_color:

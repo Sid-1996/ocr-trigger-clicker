@@ -166,3 +166,16 @@ def test_clear_cache_resets():
     assert _decode_template.cache_info().currsize > 0
     clear_template_cache()
     assert _decode_template.cache_info().currsize == 0
+
+
+def test_missing_or_invalid_template_return_best_shape():
+    """模板缺失／解碼失敗時 return_best=True 仍須回傳 (list, best_below) 二元組。"""
+    import numpy as np
+
+    img = np.zeros((64, 64, 3), dtype=np.uint8)
+    assert match_template(img, "不存在的模板.png", return_best=True) == ([], -1.0)
+    assert match_template(img, "不存在的模板.png") == []
+    assert match_template(img, "", template_data="!!!not-base64!!!", return_best=True) == (
+        [],
+        -1.0,
+    )
