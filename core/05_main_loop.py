@@ -1099,6 +1099,8 @@ class MainLoop:
         W, H = rect["w"], rect["h"]
         if W <= 0 or H <= 0:
             return int(px), int(py)
+        # 兩值皆 ≤1.0 視為比例座標（刻意設計，見 docs/dev/ARCHITECTURE.md）；
+        # 限制：舊任務的絕對像素 (0/1, 0/1) 無法與比例區分，會落在視窗角落。
         if px <= 1.0 and py <= 1.0:
             if roi_coord == "client":
                 chrome = self._chrome() or (0, 0)

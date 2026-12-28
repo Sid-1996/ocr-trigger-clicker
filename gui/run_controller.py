@@ -248,6 +248,7 @@ class TestRunController:
         def _resolve_point(px, py, roi_coord=None):
             W, H = img.shape[1], img.shape[0]
             # 與 core/05_main_loop.py `_resolve_point` 同一比例判斷（含 int 0/0）
+            # 限制：絕對像素 (0/1, 0/1) 會與比例座標混淆，兩處需同步修改
             if px <= 1.0 and py <= 1.0:
                 if roi_coord == "client":
                     if _client_rect:
