@@ -2133,7 +2133,11 @@ class MainLoop:
                 return "cancelled"
             # fresh capture, reuse pipeline
             try:
-                fresh_rect = get_window_rect(self._window_title) or {"x": 0, "y": 0, "w": 0, "h": 0}
+                fresh_rect = (
+                    get_window_rect_hwnd(self._window_hwnd)
+                    or get_window_rect(self._window_title)
+                    or {"x": 0, "y": 0, "w": 0, "h": 0}
+                )
             except Exception:
                 fresh_rect = {"x": 0, "y": 0, "w": 0, "h": 0}
             # ponytail: 只有第一次要求新幀，之後接受同一張；否則 PrintWindow >0.5s 時
