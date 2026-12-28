@@ -3446,7 +3446,7 @@ class MainLoop:
             self._last_completed_log.clear()
 
     def set_active_groups(self, group_ids: list[str]):
-        self._active_group_ids = group_ids
+        self._active_group_ids = list(group_ids)
         self._group_queue_idx = 0
         self._rule_in_group_ptr = 0
         self._last_exec_log.clear()
