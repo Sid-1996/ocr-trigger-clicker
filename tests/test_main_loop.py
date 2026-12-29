@@ -1466,6 +1466,78 @@ def test_should_process_static_frame_step_types(step_type, params, expected):
     assert ml._should_process_static_frame() is expected
 
 
+def test_loop_processes_static_frame_for_color_detect_only_rule(monkeypatch):
+    """H1 迴圈級回歸：只有 color_detect 的規則在畫面靜止時仍必須逐幀判斷。"""
+    frame = np.full((100, 100, 3), 60, dtype=np.uint8)  # 非黑、非目標紅
+
+    ml = _make_ml()
+    rule = Rule(
+        id="color_only",
+        name="顏色規則",
+        enabled=True,
+        steps=[
+            Step(
+                type="color_detect",
+                params={
+                    "color": "#FF0000",
+                    "tolerance": 10,
+                    "min_percent": 50,
+                    "roi": {"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0},
+                },
+            ),
+        ],
+    )
+    ml._rules = [rule]
+    ml._rule_map = {rule.id: rule}
+    ml._groups = [RuleGroup(id="g", name="G", mode="loop", rule_ids=[rule.id])]
+    ml.set_active_groups(["g"])
+    ml._update_has_detect()
+    ml._window_hwnd = 1
+    ml._foreground_only = False
+    ml._config_store = type(
+        "FakeConfigStore",
+        (),
+        {
+            "get": lambda self, key: {
+                "scan_interval_ms": 10,
+                "interaction_mode": "pynput",
+            }[key]
+        },
+    )()
+    ml._prewarm_ocr_clusters = lambda _img, _rect: None
+    ml.on_finished = None
+    errors = []
+    ml.on_error = errors.append
+
+    processed = []
+    orig_process = ml._process_rules
+
+    def counting_process(img, rect):
+        processed.append(1)
+        return orig_process(img, rect)
+
+    ml._process_rules = counting_process
+
+    captures = []
+
+    def fake_capture(*_a, **_k):
+        captures.append(1)
+        if len(captures) >= 3:
+            ml._stop_event.set()
+        return frame
+
+    monkeypatch.setattr(
+        _ml_mod, "get_window_rect", lambda _title: {"x": 0, "y": 0, "w": 100, "h": 100}
+    )
+    monkeypatch.setattr(_ml_mod, "is_window_minimized", lambda _hwnd: False)
+    monkeypatch.setattr(_ml_mod, "capture_frame", fake_capture)
+
+    ml._loop()
+
+    assert len(processed) >= 2, "靜止畫面仍須逐幀處理 color_detect 規則"
+    assert errors == [], f"main loop reported an error: {errors}"
+
+
 def test_loop_triggers_rule_on_second_static_game_frame(monkeypatch):
     frame_path = Path(__file__).parent / "data" / "starsavior_training_live.png"
     frame = cv2.imread(str(frame_path))
