@@ -1,6 +1,7 @@
 # 程式碼審查與修復指引（2026-12-28）
 
 > 狀態：**只做查核，未修改任何正式程式碼**。所有結論均已以源碼行號覈實，並以實證腳本驗證。
+> **更新（2026-12-29）**：表中可修項目（H1／H2／H3／P1／M1／M2／M3／M5）已全部修復並推送（`4ec847c..bb6962b`）。H2 採 A' 方案（縮小 `_engine_lock` 覆蓋＋逾時棄用引擎並換 executor＋daemon 序列執行器）。本文第 4 節引用的舊行號與 `ThreadPoolExecutor(max_workers=1)` 描述僅為修復前快照，現行實作請看 `core/02_ocr_engine.py`。
 > 基線：`uv run python -m pytest --no-cov -q` → **1968 passed, 13 skipped**（108.56 s）。
 
 ---

@@ -8,6 +8,7 @@ description: ocr-trigger-clicker 專案的架構知識、已知陷阱與子系�
 > 基準版本：git commit `4c1844b` (2026-08-03, after v0.1.9 / Unreleased)
 > 本文件內容已逐項對照實際原始碼驗證（見文末驗證記錄），可信度高。
 > 行號參照可能因持續開發而偏移，建議以 `rg` 確認為準。
+> **注意（2026-12-29）**：基準已明顯落後現行 `master`（v0.5.0）。尤其 `core/02_ocr_engine.py` 的 OCR 序列化已改為自寫 `_DaemonSerialExecutor`（`_engine_lock` 只包引擎建立/取得、逾時棄引擎並換 executor、10 秒逾時、連續逾時上限 3），`core/05_main_loop.py` 的 `_update_has_detect` 已改用 `_is_detect_step`；涉及這些模組請以現行原始碼為準。
 
 ## 目錄結構
 
