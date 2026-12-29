@@ -108,6 +108,7 @@ def test_recognize_detailed_timeout_is_distinguishable(monkeypatch):
         lambda: SimpleNamespace(submit=lambda fn, *a: FakeFuture()),
     )
     monkeypatch.setattr(_engine, "_incr_ocr_failure", lambda: None)
+    monkeypatch.setattr(_engine, "_OCR_ABANDON_COUNT", 0)
     outcome = _engine.recognize_detailed(_frame())
     assert outcome.status == "timeout"
     assert outcome.results == []

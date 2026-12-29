@@ -150,6 +150,7 @@ def test_timeout_discards_engine_and_recovers(monkeypatch):
     monkeypatch.setattr(_ocr, "_engine", FakeEngine())
     monkeypatch.setattr(_ocr, "_ocr_executor", _ocr._DaemonSerialExecutor())
     monkeypatch.setattr(_ocr, "_OCR_FAILURE_COUNT", 0)
+    monkeypatch.setattr(_ocr, "_OCR_ABANDON_COUNT", 0)
     monkeypatch.setattr(_ocr, "init_engine", lambda: setattr(_ocr, "_engine", FakeEngine()))
     monkeypatch.setattr(_ocr, "_reset_ocr_failures", lambda: None)
 
@@ -194,3 +195,46 @@ def test_failure_restart_not_blocked_by_inflight_inference(monkeypatch):
     finally:
         released.set()
     worker.join(timeout=2)
+
+
+def test_consecutive_timeouts_disable_ocr_until_reset(monkeypatch):
+    """H2：連續逾時達上限後停止重建並回報 ocr_disabled，reset_engine 可恢復。"""
+    import threading
+
+    released = threading.Event()
+
+    class HungEngine:
+        def __call__(self, img, use_cls=False):
+            released.wait(5)
+            return ([], None)
+
+    class OkEngine:
+        def __call__(self, img, use_cls=False):
+            return ([], None)
+
+    monkeypatch.setattr(_ocr, "_OCR_TIMEOUT", 0.05)
+    monkeypatch.setattr(_ocr, "_engine", HungEngine())
+    monkeypatch.setattr(_ocr, "_ocr_executor", _ocr._DaemonSerialExecutor())
+    monkeypatch.setattr(_ocr, "_OCR_ABANDON_COUNT", 0)
+    monkeypatch.setattr(_ocr, "_OCR_FAILURE_COUNT", 0)
+    monkeypatch.setattr(_ocr, "init_engine", lambda: setattr(_ocr, "_engine", HungEngine()))
+    messages: list[str] = []
+    monkeypatch.setattr(_ocr, "_OCR_HEALTH_CALLBACK", messages.append)
+
+    frame = np.full((20, 30, 3), 100, dtype=np.uint8)
+    try:
+        outcomes = [_ocr.recognize_detailed(frame) for _ in range(_ocr._OCR_MAX_ABANDONS + 1)]
+        assert [o.status for o in outcomes[:-1]] == ["timeout"] * _ocr._OCR_MAX_ABANDONS
+        assert outcomes[-1].status == "timeout"
+        assert outcomes[-1].reason == "ocr_disabled"
+        assert _ocr._OCR_ABANDON_COUNT == _ocr._OCR_MAX_ABANDONS
+        assert len(messages) == 1
+        assert "暫停 OCR" in messages[0]
+
+        # 停用期間即使換回正常引擎也不提交工作；reset_engine 後才恢復
+        monkeypatch.setattr(_ocr, "init_engine", lambda: setattr(_ocr, "_engine", OkEngine()))
+        _ocr.reset_engine()
+        assert _ocr._OCR_ABANDON_COUNT == 0
+        assert _ocr.recognize_detailed(frame).status == "ok"
+    finally:
+        released.set()

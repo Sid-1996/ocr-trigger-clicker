@@ -60,6 +60,10 @@ _OCR_FAILURE_COUNT = 0
 _OCR_FAILURE_LOCK = threading.Lock()
 _OCR_MAX_FAILURES = 5
 _OCR_HEALTH_CALLBACK: Optional[Callable[[str], None]] = None
+# 連續逾時（推論卡死）上限：每次逾時會棄用一個執行緒與引擎，連續達上限後
+# 停止重建並回報 ocr_disabled，避免無限洩漏執行緒、反覆卡在引擎重建。
+_OCR_MAX_ABANDONS = 3
+_OCR_ABANDON_COUNT = 0
 
 
 def reset_ocr_failures():
@@ -90,9 +94,10 @@ def _incr_ocr_failure():
 
 
 def _reset_ocr_failures():
-    global _OCR_FAILURE_COUNT
+    global _OCR_FAILURE_COUNT, _OCR_ABANDON_COUNT
     with _OCR_FAILURE_LOCK:
         _OCR_FAILURE_COUNT = 0
+        _OCR_ABANDON_COUNT = 0
 
 
 @dataclass
@@ -174,11 +179,14 @@ def restore_power_save_thread_limit() -> None:
 def reset_engine() -> None:
     """丟棄現有引擎，下一次辨識時依最新設定（省電模式、語系）懶載入重建。
 
+    同時解除逾時停用狀態並換新 executor（舊 worker 可能仍卡在已棄用的引擎上）。
     執行緒安全：_run_engine 在 _engine_lock 內檢查 None 後觸發 init_engine。
     """
-    global _engine
+    global _engine, _ocr_executor
     with _engine_lock:
         _engine = None
+    _ocr_executor = _DaemonSerialExecutor()
+    _reset_ocr_failures()
 
 
 def init_engine() -> None:
@@ -345,16 +353,26 @@ def _run_engine(img, use_cls):
     return engine(img, use_cls=use_cls)
 
 
-_OCR_TIMEOUT = 30
+# 主循環全窗 1920×1080（preprocess=False, max_side_len=0）實測約 2.7s、一般約 0.32s；
+# 10s 留足慢機裕度，逾時後也只需等 10s 就進入自動恢復（原 30s 太久）。
+_OCR_TIMEOUT = 10
 
 
-def _abandon_ocr_worker() -> None:
+def _abandon_ocr_worker() -> bool:
     """逾時代表引擎可能已卡死：丟棄引擎並換掉 executor，讓下一次呼叫在新執行緒
-    上重建引擎（舊執行緒仍持有舊引擎參考，不會與新引擎共用實例）。"""
-    global _engine, _ocr_executor
+    上重建引擎（舊執行緒仍持有舊引擎參考，不會與新引擎共用實例）。
+
+    回傳 True = 連續逾時已達上限（已停止重建，呼叫端應停用 OCR 並通知使用者）。
+    """
+    global _engine, _ocr_executor, _OCR_ABANDON_COUNT
     with _engine_lock:
         _engine = None
-    _ocr_executor = _DaemonSerialExecutor()
+    with _OCR_FAILURE_LOCK:
+        _OCR_ABANDON_COUNT += 1
+        tripped = _OCR_ABANDON_COUNT >= _OCR_MAX_ABANDONS
+    if not tripped:
+        _ocr_executor = _DaemonSerialExecutor()
+    return tripped
 
 
 def _recognize_impl(
@@ -366,6 +384,9 @@ def _recognize_impl(
 ) -> OcrCallOutcome:
     if image is None or image.size == 0:
         return OcrCallOutcome([], "empty_input", "invalid_image")
+    if _OCR_ABANDON_COUNT >= _OCR_MAX_ABANDONS:
+        # 已停用：不再提交工作、不再重建引擎（reset_engine／成功辨識才會解除）
+        return OcrCallOutcome([], "timeout", "ocr_disabled")
     try:
         img, scale = _prepare_image(image, max_side_len, preprocess)
     except Exception as exc:
@@ -378,7 +399,13 @@ def _recognize_impl(
         result = future.result(timeout=_OCR_TIMEOUT)
     except FutureTimeout:
         future.cancel()
-        _abandon_ocr_worker()
+        if _abandon_ocr_worker():
+            msg = f"OCR 連續逾時 {_OCR_ABANDON_COUNT} 次，已暫停 OCR，請重新啟動工具"
+            logging.error("OCR 連續逾時 %d 次，已暫停 OCR 直到重新啟動", _OCR_ABANDON_COUNT)
+            cb = _OCR_HEALTH_CALLBACK
+            if cb:
+                cb(msg)
+            return OcrCallOutcome([], "timeout", "ocr_disabled")
         _incr_ocr_failure()
         return OcrCallOutcome([], "timeout", "")
     except Exception as exc:
