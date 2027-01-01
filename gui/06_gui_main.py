@@ -601,14 +601,28 @@ class _StepListWidget(QWidget):
         self._expand_policy_provider = cb
 
     def set_rule_id(self, rule_id: str):
+        if rule_id != self._rule_id:
+            # 換規則：不沿用上一條規則的展開位置（表單仍由 _rebuild 收合保存）
+            self._expanded_idx = None
         self._rule_id = rule_id
 
     def set_steps(self, steps: list) -> bool:
         """替換步驟清單；展開中的表單拒絕保存時不替換並回傳 False。"""
         if not self.commit_pending():
             return False
+        prev_idx = self._expanded_idx
+        # 同一批步驟物件（編輯中 steps_changed 即時刷新）才保留展開；
+        # 任務重載／換規則會是新的 Step 物件，一律收起
+        same_objects = len(steps) == len(self._steps) and all(
+            a is b for a, b in zip(steps, self._steps)
+        )
         self._steps = list(steps)
-        return self._rebuild()
+        if not self._rebuild():
+            return False
+        # 編輯途中重建不折疊：重新展開原本的步驟（以新資料重建表單），少一次點擊
+        if same_objects and prev_idx is not None and 0 <= prev_idx < len(self._steps):
+            self._toggle_expand(prev_idx)
+        return True
 
     def _save_expanded(self) -> bool:
         """保存目前展開的表單；回傳 False 代表表單拒絕保存（例如半套終點）。"""
@@ -4538,6 +4552,12 @@ class MainWindow(QMainWindow):
             return
         if not self._ensure_steps_committed():
             return
+        # 新增規則自帶的空白「偵測文字」步驟：改加顏色偵測時直接換掉，不必手動刪
+        # （留著空 detect 會被 preflight 擋下、規則不執行）
+        if step_type == "color_detect" and len(rule.steps) == 1:
+            only = rule.steps[0]
+            if only.type == "detect" and not (only.params.get("text") or "").strip():
+                rule.steps.clear()
         rule.steps.append(step)
         self._step_list.set_steps(rule.steps)
         self._save_current_rule()

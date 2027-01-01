@@ -311,3 +311,25 @@ def test_dialog_region_zoom_click_maps_to_image_coords():
     # int 截斷允許 ±1px
     assert abs(got[0][0] - 25) <= 1 and abs(got[0][1] - 25) <= 1
     dlg.deleteLater()
+
+
+def test_add_color_step_replaces_empty_default_detect(
+    real_mainwindow, write_task, make_step, make_rule
+):
+    """新增規則自帶的空白「偵測文字」步驟：加顏色偵測時直接換掉，不用手動刪。"""
+    win = real_mainwindow
+    write_task("t1", [make_rule("r0", "規則零", [make_step("detect", text="")])])
+    win._on_task_changed("t1")
+    win._add_step("color_detect")
+    types = [s.type for s in win._rules[0].steps]
+    assert types == ["color_detect"], f"空白偵測文字應被顏色偵測取代，實際 {types}"
+
+
+def test_add_color_step_keeps_filled_detect(real_mainwindow, write_task, make_step, make_rule):
+    """已填文字的偵測文字步驟不可被顏色偵測取代（只換空白的）。"""
+    win = real_mainwindow
+    write_task("t1", [make_rule("r0", "規則零", [make_step("detect", text="確認")])])
+    win._on_task_changed("t1")
+    win._add_step("color_detect")
+    types = [s.type for s in win._rules[0].steps]
+    assert types == ["detect", "color_detect"]

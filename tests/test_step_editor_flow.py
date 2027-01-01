@@ -310,8 +310,10 @@ def test_expanding_another_step_collapses_previous_form(
     assert win._step_list._layout.indexOf(first_form) == -1, "舊表單必須離開 layout"
 
 
-def test_set_steps_resets_expanded_state(real_mainwindow, write_task, make_step, make_rule):
-    """set_steps 會重建清單 → 展開狀態被清掉（current behavior）。"""
+def test_set_steps_keeps_expanded_form_on_same_rule(
+    real_mainwindow, write_task, make_step, make_rule
+):
+    """同一條規則重建清單：原本展開的步驟保持展開（不再折疊）。"""
     win = real_mainwindow
     write_task("t1", [make_rule("r0", "規則零", [make_step("wait", ms=500)])])
     _load_task(win, "t1")
@@ -320,8 +322,8 @@ def test_set_steps_resets_expanded_state(real_mainwindow, write_task, make_step,
 
     win._step_list.set_steps(win._rules[0].steps)
 
-    assert win._step_list._expanded_idx is None
-    assert win._step_list._expanded_form is None
+    assert win._step_list._expanded_idx == 0, "同規則重建後應維持展開"
+    assert win._step_list._expanded_form is not None
 
 
 def test_rebuild_commits_params_before_discarding_form(
@@ -354,14 +356,8 @@ def test_collapse_commits_params_before_removing_form(
     assert win._step_list._expanded_idx is None
 
 
-def test_steps_changed_collapses_expanded_form_current_behavior(
-    real_mainwindow, write_task, make_step, make_rule
-):
-    """Characterization（current behavior）：
-
-    編輯 wait 表單後，steps_changed 會造成表單折疊。
-    這是現況而非未來規格；Phase 2-4b 修正折疊後本測試需更新。
-    """
+def test_steps_changed_keeps_expanded_form(real_mainwindow, write_task, make_step, make_rule):
+    """編輯表單觸發 steps_changed 後，表單保持展開並顯示新值（不折疊）。"""
     win = real_mainwindow
     write_task("t1", [make_rule("r0", "規則零", [make_step("wait", ms=500)])])
     _load_task(win, "t1")
@@ -371,10 +367,33 @@ def test_steps_changed_collapses_expanded_form_current_behavior(
     form._ms.setValue(1111)
     form._ms.editingFinished.emit()
 
-    assert win._step_list._expanded_idx is None, "現況：編輯後表單會折疊"
-    assert win._step_list._expanded_form is None
-    # 折疊不得造成資料遺失
+    assert win._step_list._expanded_idx == 0, "編輯後表單不應折疊"
+    assert win._step_list._expanded_form is not None
+    assert win._step_list._expanded_form is not form, "重建後應是新的表單物件"
     assert win._rules[0].steps[0].params["ms"] == 1111
+    assert win._step_list._expanded_form._ms.value() == 1111
+
+
+def test_switching_rule_does_not_inherit_expanded_state(
+    real_mainwindow, write_task, make_step, make_rule
+):
+    """切到另一條規則時不沿用上一條規則的展開位置。"""
+    win = real_mainwindow
+    write_task(
+        "t1",
+        [
+            make_rule("r0", "規則零", [make_step("wait", ms=500)]),
+            make_rule("r1", "規則壹", [make_step("wait", ms=700)]),
+        ],
+    )
+    _load_task(win, "t1")
+    win._step_list._toggle_expand(0)
+    assert win._step_list._expanded_idx == 0
+
+    _select_rule(win, "r1")
+
+    assert win._step_list._expanded_idx is None, "換規則不應自動展開新規則的步驟"
+    assert win._step_list._expanded_form is None
 
 
 # ── T-3：結構操作 ───────────────────────────────────────────────────────────

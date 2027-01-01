@@ -162,3 +162,41 @@ def test_point_recapture_clamps_point_into_new_image():
     assert dlg._point_px == (99, 59)
     assert dlg._picked == (0, 0, 255)  # RGB 藍
     dlg.deleteLater()
+
+
+def test_no_roi_instruction_guides_framing():
+    """沒框偵測區域：說明文字改成引導先回表單框區域。"""
+    dlg = _dialog(roi_px=None)
+    assert "框選偵測區域" in dlg._instr_label.text()
+    dlg.deleteLater()
+
+
+def test_auto_pick_zero_percent_shows_reason_not_silent():
+    """選了「讓程式自己判斷」但顏色 0%：要說明原因，不能靜默無反應。"""
+    dlg = _dialog(roi_px={"x": 0, "y": 0, "w": 40, "h": 120}, tolerance=0, min_percent=50.0)
+    dlg._level_combo.setCurrentIndex(dlg._level_combo.findData("auto"))
+    dlg._on_picked(120, 60)  # ROI 外的綠色 → ROI 內占比 0%
+    assert "幾乎沒出現" in dlg._verdict.text()
+    assert dlg._need_spin.value() == 50.0  # 0% 不改門檻
+    dlg.deleteLater()
+
+
+def test_auto_pick_positive_percent_shows_tuned_message():
+    """選了自動判斷且顏色有出現：顯示自動調校結果（不被一般判決覆寫）。"""
+    img = np.zeros((100, 100, 3), dtype=np.uint8)
+    img[:, :50] = (0, 0, 255)
+    img[:, 50:] = (0, 255, 0)
+    dlg = _RCP.RoiColorPickDialog(img, {"x": 0, "y": 0, "w": 100, "h": 100}, 0, "", 50.0)
+    dlg._level_combo.setCurrentIndex(dlg._level_combo.findData("auto"))
+    dlg._on_picked(10, 10)
+    assert dlg._need_spin.value() == 37.5
+    assert "37.5" in dlg._verdict.text()
+    dlg.deleteLater()
+
+
+def test_zero_pct_verdict_explains_cause():
+    """一般模式選到 0% 顏色：判決要說「幾乎沒出現」而不是叫使用者調低門檻。"""
+    dlg = _dialog(roi_px={"x": 0, "y": 0, "w": 40, "h": 120}, tolerance=0, min_percent=50.0)
+    dlg._on_picked(120, 60)  # 綠色，ROI 內 0%
+    assert "幾乎沒出現" in dlg._verdict.text()
+    dlg.deleteLater()

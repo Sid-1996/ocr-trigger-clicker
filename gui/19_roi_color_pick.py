@@ -360,12 +360,16 @@ class RoiColorPickDialog(QDialog):
         btn_row.addWidget(cancel_btn)
 
         layout = QVBoxLayout(self)
-        instr_key = (
-            "roi_color_pick.instruction"
-            if self._mode == "region"
-            else "roi_color_pick.instruction_point"
-        )
-        layout.addWidget(QLabel(T(instr_key)))
+        if self._mode == "region":
+            instr_key = (
+                "roi_color_pick.instruction_no_roi"
+                if self._roi is None
+                else "roi_color_pick.instruction"
+            )
+        else:
+            instr_key = "roi_color_pick.instruction_point"
+        self._instr_label = QLabel(T(instr_key))
+        layout.addWidget(self._instr_label)
         layout.addLayout(body, 1)
         layout.addLayout(btn_row)
 
@@ -428,7 +432,10 @@ class RoiColorPickDialog(QDialog):
             self._view.set_point(x, y)
             self._tol_slider.setValue(self._suggest_point_tolerance(x, y))
         elif self._level_combo.currentData() == "auto":
+            # 自動判斷：_auto_tune 會自己寫判決訊息（含 0% 的引導），不再被 _refresh_verdict 蓋掉
             self._auto_tune()
+            self._sync_picked_ui()
+            return
         self._sync_picked_ui()
         self._refresh_verdict()
 
@@ -467,7 +474,11 @@ class RoiColorPickDialog(QDialog):
         pct = self._roi_pct(self._picked)
         need = self._need_spin.value()
         need_text = "%g" % need
-        if pct >= need:
+        if pct == 0:
+            # 顏色幾乎沒出現：低門檻也救不了，直接告訴使用者原因與下一步
+            self._verdict.setText(T("roi_color_pick.zero_pct"))
+            self._verdict.setStyleSheet("color:#e67e22; font-weight:bold;")
+        elif pct >= need:
             self._verdict.setText(T("roi_color_pick.verdict_ok_human"))
             self._verdict.setStyleSheet("color:#4caf50; font-weight:bold;")
         else:
@@ -480,6 +491,9 @@ class RoiColorPickDialog(QDialog):
             return
         pct = self._roi_pct(self._picked)
         if pct <= 0:
+            # 不再靜默無反應：說明為什麼配不了、下一步怎麼做
+            self._verdict.setText(T("roi_color_pick.auto_none"))
+            self._verdict.setStyleSheet("color:#e67e22; font-weight:bold;")
             return
         need = max(1.0, min(99.0, round(pct * 0.75, 1)))
         self._need_spin.setValue(need)
