@@ -4394,7 +4394,7 @@ class _ColorDetectStepForm(QWidget):
             self._tolerance.setValue(int(p.get("tolerance", 40)))
         except (TypeError, ValueError):
             self._tolerance.setValue(40)
-        form.addRow(T("step_form.color_tolerance"), self._tolerance)
+        self._tolerance.setToolTip(T("step_form.color_tolerance_example"))
 
         self._min_percent = _NoWheelDoubleSpin()
         self._min_percent.setRange(0.0, 100.0)
@@ -4404,8 +4404,34 @@ class _ColorDetectStepForm(QWidget):
             self._min_percent.setValue(float(p.get("min_percent", 50)))
         except (TypeError, ValueError):
             self._min_percent.setValue(50.0)
-        form.addRow(T("step_form.color_min_percent"), self._min_percent)
-        self._min_percent_label = form.labelForField(self._min_percent)
+
+        # 白話程度：使用者挑「多明顯才繼續」，數字由系統換算（存檔仍為占比）
+        self._level_combo = _NoWheelCombo()
+        self._level_combo.addItem(T("step_form.color_level_appear"), 15.0)
+        self._level_combo.addItem(T("step_form.color_level_majority"), 55.0)
+        self._level_combo.addItem(T("step_form.color_level_entire"), 90.0)
+        _mp = self._min_percent.value()
+        self._level_combo.setCurrentIndex(0 if _mp <= 20 else (1 if _mp <= 80 else 2))
+        form.addRow(T("step_form.color_level_label"), self._level_combo)
+        self._level_combo_label = form.labelForField(self._level_combo)
+
+        # 微調（容差/門檻數字）預設收合：普通使用者不需要懂
+        self._tuning_expanded = False
+        self._tuning_toggle = QPushButton(T("step_form.color_detect_tuning"))
+        self._tuning_toggle.setFlat(True)
+        self._tuning_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._tuning_toggle.setStyleSheet(
+            "QPushButton { text-align: left; border: none; color: #888; }"
+        )
+        self._tuning_toggle.clicked.connect(self._toggle_tuning)
+        form.addRow(self._tuning_toggle)
+        self._tuning_box = QWidget()
+        self._tuning_box.setVisible(False)
+        tuning_form = QFormLayout(self._tuning_box)
+        tuning_form.setContentsMargins(0, 0, 0, 0)
+        tuning_form.addRow(T("step_form.color_tolerance"), self._tolerance)
+        tuning_form.addRow(T("step_form.color_min_percent"), self._min_percent)
+        form.addRow(self._tuning_box)
 
         self._point_label = QLabel(self._fmt_point_label())
         form.addRow(T("step_form.color_detect_point"), self._point_label)
@@ -4428,6 +4454,7 @@ class _ColorDetectStepForm(QWidget):
         form.addRow(hint)
         self._apply_mode_visibility()
         self._mode_combo.currentIndexChanged.connect(self._on_mode_changed)
+        self._level_combo.currentIndexChanged.connect(self._on_level_changed)
 
     def _valid_color_text(self) -> str:
         t = self._color_edit.text().strip()
@@ -4492,6 +4519,7 @@ class _ColorDetectStepForm(QWidget):
             color_hex=self._valid_color_text(),
             min_percent=self._min_percent.value(),
             mode=self._mode,
+            recapture_cb=lambda: self._capture_snapshot(title),
         )
 
     def _apply_pick_result(self, result: dict, title: str, img_w: int, img_h: int):
@@ -4537,12 +4565,25 @@ class _ColorDetectStepForm(QWidget):
         self._roi_row.setVisible(region)
         if self._roi_row_label is not None:
             self._roi_row_label.setVisible(region)
-        self._min_percent.setVisible(region)
-        if self._min_percent_label is not None:
-            self._min_percent_label.setVisible(region)
+        self._level_combo.setVisible(region)
+        if self._level_combo_label is not None:
+            self._level_combo_label.setVisible(region)
+        self._tuning_toggle.setVisible(region)
+        self._tuning_box.setVisible(region and self._tuning_expanded)
         self._point_label.setVisible(not region)
         if self._point_row_label is not None:
             self._point_row_label.setVisible(not region)
+
+    def _toggle_tuning(self):
+        self._tuning_expanded = not self._tuning_expanded
+        self._tuning_box.setVisible(self._tuning_expanded)
+
+    def _on_level_changed(self, _idx):
+        value = self._level_combo.currentData()
+        if value is not None:
+            self._min_percent.setValue(float(value))
+        self.save()
+        self._list.steps_changed.emit()
 
     def _on_mode_changed(self, _idx):
         self._mode = self._mode_combo.currentData()

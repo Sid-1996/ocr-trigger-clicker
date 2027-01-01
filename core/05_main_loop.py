@@ -1262,6 +1262,9 @@ class MainLoop:
                 py_f = float(point.get("y", -1.0))
             except (TypeError, ValueError):
                 return StepResult("stop", detail=T("exec_log.detail.color_point_invalid"))
+            if px_f == 0 and py_f == 0:
+                # (0,0) 是「尚未選點」哨兵值，不是合法座標
+                return StepResult("stop", detail=T("exec_log.detail.color_point_invalid"))
             px, py = self._resolve_point(px_f, py_f, ctx.rect, point.get("roi_coord"))
             h_img, w_img = ctx.img.shape[:2]
             if not (0 <= px < w_img and 0 <= py < h_img):
@@ -1270,7 +1273,12 @@ class MainLoop:
             if all(abs(a - t) <= tolerance for a, t in zip((r, g, b), rgb)):
                 self._fail_since.pop(f"{rule.id}:{ctx.step_idx}", None)
                 return StepResult("continue")
-            return self._handle_on_fail(params, ctx, rule)
+            result = self._handle_on_fail(params, ctx, rule)
+            actual = "#{:02X}{:02X}{:02X}".format(r, g, b)
+            target = "#{:02X}{:02X}{:02X}".format(*rgb)
+            # 實測顏色比籠統的「失敗停止」更有診斷價值，一律覆寫
+            result.detail = T("exec_log.detail.color_point_miss", actual=actual, target=target)
+            return result
 
         roi = self._resolve_roi(params.get("roi", {}), ctx.rect)
         h_img, w_img = ctx.img.shape[:2]
@@ -1285,7 +1293,14 @@ class MainLoop:
         if fraction * 100 >= min_percent:
             self._fail_since.pop(f"{rule.id}:{ctx.step_idx}", None)
             return StepResult("continue")
-        return self._handle_on_fail(params, ctx, rule)
+        result = self._handle_on_fail(params, ctx, rule)
+        # 實測百分比比籠統的「失敗停止」更有診斷價值，一律覆寫
+        result.detail = T(
+            "exec_log.detail.color_region_miss",
+            pct=int(round(fraction * 100)),
+            need=("%g" % min_percent),
+        )
+        return result
 
     def _handle_compare(self, params: dict, ctx: StepContext, rule: Rule) -> StepResult:
         roi = self._resolve_roi(params.get("roi", {}), ctx.rect)

@@ -28,6 +28,39 @@ def to_hex(rgb: tuple[int, int, int]) -> str:
     )
 
 
+def color_name(rgb: tuple[int, int, int]) -> str:
+    """(r,g,b) → 白話色名（紅/橙/黃/綠/青/藍/紫/粉/灰/黑/白）。"""
+    r, g, b = (max(0, min(255, v)) for v in rgb)
+    mx, mn = max(r, g, b), min(r, g, b)
+    if mx - mn < 24:  # 無彩色
+        if mx < 60:
+            return T("colorname.black")
+        if mx < 170:
+            return T("colorname.gray")
+        return T("colorname.white")
+    if mx == r:  # hue 由紅起算
+        hue = (60 * ((g - b) / (mx - mn))) % 360
+    elif mx == g:
+        hue = 60 * ((b - r) / (mx - mn)) + 120
+    else:
+        hue = 60 * ((r - g) / (mx - mn)) + 240
+    if hue < 15 or hue >= 345:
+        return T("colorname.red")
+    if hue < 45:
+        return T("colorname.orange")
+    if hue < 70:
+        return T("colorname.yellow")
+    if hue < 160:
+        return T("colorname.green")
+    if hue < 200:
+        return T("colorname.cyan")
+    if hue < 260:
+        return T("colorname.blue")
+    if hue < 320:
+        return T("colorname.purple")
+    return T("colorname.pink")
+
+
 def match_fraction(bgr: Optional[np.ndarray], rgb: tuple[int, int, int], tolerance: int) -> float:
     """每個通道色差 ≤ tolerance 的像素比例（0.0–1.0）。
 

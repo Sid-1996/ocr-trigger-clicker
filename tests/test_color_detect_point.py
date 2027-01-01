@@ -64,6 +64,33 @@ def test_point_mode_misses_different_pixel():
     }
     result = ml._handle_color_detect(params, _ctx(img), rule)
     assert result.action != "continue"  # 走 on_fail（預設 stop）
+    # 失敗日誌帶實際色值（可觀測性）
+    if result.detail:
+        assert "#000000" in result.detail
+
+
+def test_point_mode_unset_point_zero_zero_is_invalid():
+    ml = _ml()
+    rule = Rule(id="r", name="r", enabled=True, steps=[])
+    params = {"mode": "point", "color": "#FF0000", "tolerance": 10, "point": {"x": 0, "y": 0}}
+    result = ml._handle_color_detect(params, _ctx(_red_frame()), rule)
+    assert result.action == "stop"
+    assert result.detail == _ml_mod.T("exec_log.detail.color_point_invalid")
+
+
+def test_region_mode_miss_log_carries_measured_pct():
+    ml = _ml()
+    rule = Rule(id="r", name="r", enabled=True, steps=[])
+    img = np.zeros((100, 100, 3), dtype=np.uint8)  # 黑
+    params = {
+        "color": "#FF0000",
+        "tolerance": 0,
+        "min_percent": 50,
+        "roi": {"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0},
+    }
+    result = ml._handle_color_detect(params, _ctx(img), rule)
+    assert result.action != "continue"
+    assert "0%" in (result.detail or "")
 
 
 def test_point_mode_tolerance_admits_near_color():
@@ -137,6 +164,21 @@ def test_preflight_accepts_valid_point():
     assert "invalid_color_detect" not in _preflight_codes(rule)
 
 
+def test_preflight_rejects_unset_zero_zero_point():
+    rule = Rule(
+        id="r",
+        name="r",
+        enabled=True,
+        steps=[
+            Step(
+                type="color_detect",
+                params={"mode": "point", "color": "#FF0000", "point": {"x": 0, "y": 0}},
+            )
+        ],
+    )
+    assert "invalid_color_detect" in _preflight_codes(rule)
+
+
 # ── GUI 分流 ─────────────────────────────────────────────────────────────
 
 import os  # noqa: E402
@@ -160,19 +202,28 @@ def _form(params: dict | None = None):
     return lst, form, step
 
 
-def test_form_region_mode_hides_point_row():
+def test_form_region_mode_shows_level_hides_tuning():
     _lst, form, _step = _form()
     assert form._mode == "region"
     assert not form._roi_row.isHidden()
-    assert not form._min_percent.isHidden()
+    assert not form._level_combo.isHidden()
+    assert form._tuning_box.isHidden()  # 微調預設收合
     assert form._point_label.isHidden()
 
 
-def test_form_point_mode_hides_roi_and_percent():
+def test_form_level_combo_writes_percent():
+    _lst, form, step = _form({"color": "#FF0000"})
+    form._level_combo.setCurrentIndex(form._level_combo.findData(90.0))
+    assert step.params["min_percent"] == 90.0
+    assert step.params["mode"] == "region"
+
+
+def test_form_point_mode_hides_roi_and_level():
     _lst, form, _step = _form({"mode": "point", "color": "#FF0000", "point": {"x": 0.25, "y": 0.5}})
     assert form._mode == "point"
     assert form._roi_row.isHidden()
-    assert form._min_percent.isHidden()
+    assert form._level_combo.isHidden()
+    assert form._tuning_box.isHidden()
     assert not form._point_label.isHidden()
     assert "25.0%" in form._point_label.text()
 

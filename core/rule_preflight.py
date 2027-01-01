@@ -191,7 +191,7 @@ def rule_preflight(rule: Rule) -> PreflightResult:
             _color = params.get("color", "")
             if not isinstance(_color, str) or not _re.fullmatch(r"#[0-9A-Fa-f]{6}", _color.strip()):
                 _add_problem("invalid_color_detect", idx)
-            # 單點模式：點座標必須存在且為 0~1 比例值
+            # 單點模式：點座標必須存在且為 0~1 比例值；(0,0) 是「尚未選點」哨兵
             if params.get("mode", "region") == "point":
                 _point = params.get("point")
                 if not isinstance(_point, dict):
@@ -199,7 +199,7 @@ def rule_preflight(rule: Rule) -> PreflightResult:
                 else:
                     try:
                         _px, _py = float(_point.get("x", -1)), float(_point.get("y", -1))
-                        if not (0 <= _px <= 1 and 0 <= _py <= 1):
+                        if (_px == 0 and _py == 0) or not (0 <= _px <= 1 and 0 <= _py <= 1):
                             _add_problem("invalid_color_detect", idx)
                     except (TypeError, ValueError):
                         _add_problem("invalid_color_detect", idx)

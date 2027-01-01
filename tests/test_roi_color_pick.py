@@ -51,7 +51,7 @@ def test_picked_color_verdict_fail_then_auto_tune():
     dlg._on_picked(120, 60)  # 點到 ROI 外的綠色 → ROI 內占比 0
     dlg._refresh_verdict()
     assert "✗" in dlg._verdict.text()
-    assert not dlg._auto_btn.isEnabled()  # 0% 無法配門檻
+    assert dlg._need_spin.value() == 50.0  # 0% 時自動判斷不會改門檻
     dlg.deleteLater()
 
 
@@ -79,7 +79,8 @@ def test_tolerance_change_updates_verdict():
 def test_existing_color_prefilled():
     dlg = _dialog(roi_px={"x": 0, "y": 0, "w": 40, "h": 120}, color_hex="#FF0000")
     assert dlg._picked == (255, 0, 0)
-    assert "FF0000" in dlg._hex_label.text()
+    assert dlg._swatch.toolTip() == "#FF0000"  # hex 退居 tooltip
+    assert dlg._hex_label.text()  # 顯示白話色名
     dlg.deleteLater()
 
 

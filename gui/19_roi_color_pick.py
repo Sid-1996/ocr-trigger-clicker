@@ -14,6 +14,7 @@ import numpy as np
 from PyQt6.QtCore import QPoint, QRect, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QPainter, QPen
 from PyQt6.QtWidgets import (
+    QComboBox,
     QDialog,
     QDoubleSpinBox,
     QHBoxLayout,
@@ -30,10 +31,12 @@ from i18n import T
 _eyedropper = load_sibling("color_eyedropper", "gui/18_color_eyedropper.py")
 match_fraction = _eyedropper.match_fraction
 to_hex = _eyedropper.to_hex
+color_name = _eyedropper.color_name
 
 _HALF = 10  # 放大鏡半徑（裝置像素）
 _CELL = 12  # 放大鏡每格大小
 _THUMB_W = 150  # 整窗縮圖寬度
+_LEVEL_PERCENTS = {"appear": 15.0, "majority": 55.0, "entire": 90.0}
 
 
 def bgr_to_qimage(bgr: np.ndarray) -> QImage:
@@ -72,6 +75,17 @@ class _SnapshotView(QWidget):
 
     def set_point(self, x: int, y: int):
         self._point = (x, y)
+        self.update()
+
+    def set_snapshot(self, image: QImage, view_rect: Optional[QRect] = None):
+        """重新截圖後更新底圖與檢視範圍。"""
+        self._full = image
+        if view_rect is not None and view_rect.isValid():
+            self._view = QRect(view_rect)
+            self._crop = image.copy(self._view)
+        else:
+            self._view = None
+            self._crop = image
         self.update()
 
     def _fit_rect(self) -> QRect:
@@ -220,6 +234,7 @@ class RoiColorPickDialog(QDialog):
         color_hex: str = "",
         min_percent: float = 50.0,
         mode: str = "region",
+        recapture_cb=None,
         parent=None,
     ):
         super().__init__(parent)
@@ -261,28 +276,48 @@ class RoiColorPickDialog(QDialog):
         self._swatch.setStyleSheet("background:#888888; border:1px solid #666;")
         self._hex_label = QLabel(T("roi_color_pick.no_color"))
 
-        tol_row = QHBoxLayout()
-        tol_row.addWidget(QLabel(T("roi_color_pick.tolerance")))
         self._tol_slider = QSlider(Qt.Orientation.Horizontal)
         self._tol_slider.setRange(0, 255)
         self._tol_slider.setValue(max(0, min(255, int(tolerance))))
         self._tol_value = QLabel(str(self._tol_slider.value()))
+        tol_row = QHBoxLayout()
+        tol_row.addWidget(QLabel(T("roi_color_pick.tolerance")))
         tol_row.addWidget(self._tol_slider, 1)
         tol_row.addWidget(self._tol_value)
+        self._tol_slider.setToolTip(T("roi_color_pick.tolerance_example"))
 
-        self._need_row_widget = QWidget()
-        need_layout = QHBoxLayout(self._need_row_widget)
-        need_layout.setContentsMargins(0, 0, 0, 0)
-        need_layout.addWidget(QLabel(T("roi_color_pick.min_percent")))
+        # 容差屬於微調：預設收合（普通使用者不需要懂 0-255）
+        self._tuning_toggle = QPushButton(T("roi_color_pick.tuning_toggle"))
+        self._tuning_toggle.setFlat(True)
+        self._tuning_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._tuning_toggle.setStyleSheet(
+            "QPushButton { text-align: left; border: none; color: #888; }"
+        )
+        self._tuning_box = QWidget()
+        self._tuning_box.setVisible(False)
+        tuning_layout = QHBoxLayout(self._tuning_box)
+        tuning_layout.setContentsMargins(0, 0, 0, 0)
+        tuning_layout.addLayout(tol_row)
+        self._tuning_toggle.clicked.connect(
+            lambda: self._tuning_box.setVisible(not self._tuning_box.isVisible())
+        )
+
+        # 門檻以白話程度呈現，數字只藏在 need_spin（隱藏狀態持有者）
         self._need_spin = QDoubleSpinBox()
         self._need_spin.setRange(0.0, 100.0)
         self._need_spin.setDecimals(1)
-        self._need_spin.setSuffix("%")
         self._need_spin.setValue(float(min_percent))
-        need_layout.addWidget(self._need_spin)
+        self._need_spin.hide()
+        self._level_combo = QComboBox()
+        self._level_combo.addItem(T("roi_color_pick.level_auto"), "auto")
+        self._level_combo.addItem(T("roi_color_pick.level_appear"), "appear")
+        self._level_combo.addItem(T("roi_color_pick.level_majority"), "majority")
+        self._level_combo.addItem(T("roi_color_pick.level_entire"), "entire")
+        self._level_combo.setCurrentIndex(self._classify_level(float(min_percent)))
 
-        self._auto_btn = QPushButton(T("roi_color_pick.auto_tune"))
-        self._auto_btn.clicked.connect(self._auto_tune)
+        self._recapture_btn = QPushButton(T("roi_color_pick.recapture"))
+        self._recapture_btn.clicked.connect(self._recapture)
+        self._recapture_cb = recapture_cb
 
         self._verdict = QLabel(T("roi_color_pick.no_color"))
         self._verdict.setWordWrap(True)
@@ -294,13 +329,16 @@ class RoiColorPickDialog(QDialog):
         pick_row.addWidget(self._swatch)
         pick_row.addWidget(self._hex_label, 1)
         right.addLayout(pick_row)
-        right.addLayout(tol_row)
         if self._mode == "region":
-            right.addWidget(self._need_row_widget)
-            right.addWidget(self._auto_btn)
+            right.addWidget(QLabel(T("roi_color_pick.level_label")))
+            right.addWidget(self._level_combo)
+        right.addWidget(self._tuning_toggle)
+        right.addWidget(self._tuning_box)
         right.addWidget(self._verdict)
         right.addWidget(self._hover_label)
         right.addStretch(1)
+        if self._recapture_cb is not None:
+            right.addWidget(self._recapture_btn)
         hint_key = "roi_color_pick.hint" if self._mode == "region" else "roi_color_pick.hint_point"
         hint = QLabel(T(hint_key))
         hint.setWordWrap(True)
@@ -333,6 +371,7 @@ class RoiColorPickDialog(QDialog):
 
         self._tol_slider.valueChanged.connect(self._on_tolerance_changed)
         self._need_spin.valueChanged.connect(self._refresh_verdict)
+        self._level_combo.currentIndexChanged.connect(self._on_level_changed)
         self._sync_picked_ui()
         self._refresh_verdict()
 
@@ -346,21 +385,52 @@ class RoiColorPickDialog(QDialog):
             self._bgr[r.y() : r.y() + r.height(), r.x() : r.x() + r.width()]
         )
 
+    @staticmethod
+    def _classify_level(min_percent: float) -> int:
+        """既有數值門檻 → 白話程度選項索引（0=自動,1=出現,2=大部分,3=整個）。"""
+        if min_percent <= 20:
+            return 1
+        if min_percent <= 80:
+            return 2
+        return 3
+
+    def _on_level_changed(self, _idx):
+        lv = self._level_combo.currentData()
+        if lv == "auto":
+            if self._picked is not None:
+                self._auto_tune()
+            return
+        self._need_spin.setValue(_LEVEL_PERCENTS.get(lv, 55.0))
+        self._refresh_verdict()
+
     def _on_tolerance_changed(self, value: int):
         self._tol_value.setText(str(value))
         self._refresh_verdict()
+
+    def _suggest_point_tolerance(self, x: int, y: int) -> int:
+        """依選定點周圍 7x7 的色彩變異建議容差：雜訊大的區域自動放寬。"""
+        h, w = self._bgr.shape[:2]
+        x0, x1 = max(0, x - 3), min(w, x + 4)
+        y0, y1 = max(0, y - 3), min(h, y + 4)
+        patch = self._bgr[y0:y1, x0:x1].reshape(-1, 3).astype(np.int16)
+        center = np.array([[self._bgr[y, x]]], dtype=np.int16)
+        dev = int(np.abs(patch - center).max())
+        return max(10, min(120, dev * 2 + 10))
 
     def _on_picked(self, x: int, y: int):
         self._picked = self._view.pixel_rgb(x, y)
         if self._mode == "point":
             self._point_px = (x, y)
             self._view.set_point(x, y)
+            self._tol_slider.setValue(self._suggest_point_tolerance(x, y))
+        elif self._level_combo.currentData() == "auto":
+            self._auto_tune()
         self._sync_picked_ui()
         self._refresh_verdict()
 
     def _on_hovered(self, x: int, y: int):
         rgb = self._view.pixel_rgb(x, y)
-        text = to_hex(rgb)
+        text = f"{color_name(rgb)} ({to_hex(rgb)})"
         if self._mode == "region":
             pct = self._roi_pct(rgb)
             text += f"  ({T('eyedropper.roi_pct', pct=pct)})"
@@ -376,28 +446,30 @@ class RoiColorPickDialog(QDialog):
             return
         r, g, b = self._picked
         self._swatch.setStyleSheet(f"background: rgb({r},{g},{b}); border:1px solid #666;")
-        self._hex_label.setText(to_hex(self._picked))
+        self._hex_label.setText(color_name(self._picked))
+        self._swatch.setToolTip(to_hex(self._picked))
 
     def _refresh_verdict(self):
         if self._picked is None:
             self._verdict.setText(T("roi_color_pick.no_color"))
             self._verdict.setStyleSheet("color:#888;")
-            if self._mode == "region":
-                self._auto_btn.setEnabled(False)
+            self._verdict.setToolTip("")
             return
         if self._mode == "point":
-            self._verdict.setText(T("roi_color_pick.point_set", color=to_hex(self._picked)))
+            self._verdict.setText(T("roi_color_pick.point_set", color=color_name(self._picked)))
             self._verdict.setStyleSheet("color:#4caf50; font-weight:bold;")
+            self._verdict.setToolTip(to_hex(self._picked))
             return
         pct = self._roi_pct(self._picked)
         need = self._need_spin.value()
+        need_text = "%g" % need
         if pct >= need:
-            self._verdict.setText(T("roi_color_pick.verdict_ok", pct=pct, need=need))
+            self._verdict.setText(T("roi_color_pick.verdict_ok_human"))
             self._verdict.setStyleSheet("color:#4caf50; font-weight:bold;")
         else:
-            self._verdict.setText(T("roi_color_pick.verdict_ng", pct=pct, need=need))
+            self._verdict.setText(T("roi_color_pick.verdict_ng_human"))
             self._verdict.setStyleSheet("color:#e67e22; font-weight:bold;")
-        self._auto_btn.setEnabled(pct > 0)
+        self._verdict.setToolTip(T("roi_color_pick.verdict_detail", pct=pct, need=need_text))
 
     def _auto_tune(self):
         if self._picked is None:
@@ -407,8 +479,29 @@ class RoiColorPickDialog(QDialog):
             return
         need = max(1.0, min(99.0, round(pct * 0.75, 1)))
         self._need_spin.setValue(need)
-        self._verdict.setText(T("roi_color_pick.auto_tuned", need=need, pct=pct))
+        self._verdict.setText(T("roi_color_pick.auto_tuned", need=("%g" % need), pct=pct))
         self._verdict.setStyleSheet("color:#4caf50; font-weight:bold;")
+
+    def _recapture(self):
+        """重新擷取視窗快照（讓使用者先把遊戲弄到目標狀態再點顏色）。"""
+        if self._recapture_cb is None:
+            return
+        img = self._recapture_cb()
+        if img is None or img.size == 0:
+            self._verdict.setText(T("roi_color_pick.recapture_failed"))
+            self._verdict.setStyleSheet("color:#e67e22; font-weight:bold;")
+            return
+        h, w = img.shape[:2]
+        self._bgr = img
+        self._img = bgr_to_qimage(img)
+        if self._roi is not None:
+            self._roi = self._roi.intersected(QRect(0, 0, w, h))
+            if self._roi.isEmpty():
+                self._roi = None
+        self._roi_bgr = self._crop_roi_bgr()
+        view_rect = self._roi if self._roi is not None else None
+        self._view.set_snapshot(self._img, view_rect)
+        self._refresh_verdict()
 
     def _apply(self):
         if self._picked is None:
@@ -446,8 +539,11 @@ def pick_roi_color_dialog(
     color_hex: str = "",
     min_percent: float = 50.0,
     mode: str = "region",
+    recapture_cb=None,
 ) -> Optional[dict]:
     """開啟模態選色對話框；取消回 None，確認回 dict。"""
-    dlg = RoiColorPickDialog(snapshot_bgr, roi_px, tolerance, color_hex, min_percent, mode, parent)
+    dlg = RoiColorPickDialog(
+        snapshot_bgr, roi_px, tolerance, color_hex, min_percent, mode, recapture_cb, parent
+    )
     dlg.exec()
     return dlg._result

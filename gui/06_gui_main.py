@@ -332,7 +332,13 @@ def _step_summary(step, rules_provider=None) -> str:
             zero_roi = all(roi.get(k, 0) == 0 for k in ("x", "y", "w", "h"))
             parts = [color if color else T("summary.not_set")]
             parts.append(T("summary.whole_window") if zero_roi else _fmt_roi(roi))
-            parts.append(T("summary.format_color_min_percent", percent=p.get("min_percent", 50)))
+            _mp = float(p.get("min_percent", 50))
+            _lv = (
+                "summary.color_level_appear"
+                if _mp <= 20
+                else ("summary.color_level_majority" if _mp <= 80 else "summary.color_level_entire")
+            )
+            parts.append(T(_lv))
         of = _of_summary(p.get("on_fail", "stop"), rules_provider)
         if of:
             parts.append(f"| {of}")
