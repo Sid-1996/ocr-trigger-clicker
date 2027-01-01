@@ -49,6 +49,16 @@ def test_sample_outside_grabs_returns_none():
     assert ed.sample(QPoint(100, 100)) is None
 
 
+def test_grab_screens_offscreen_smoke(qt_app):
+    # 真實抓屏路徑（offscreen 可能全 null → 回空清單也是合法結果）
+    grabs = _ED.ColorEyedropper._grab_screens()
+    assert isinstance(grabs, list)
+    for geo, img, dpr in grabs:
+        assert not img.isNull()
+        assert dpr >= 1.0
+        assert isinstance(geo, QRect)
+
+
 def test_paint_event_smoke(qt_app):
     grabs = [(QRect(0, 0, 40, 40), _img(40, 40, (200, 100, 50)), 1.0)]
     ed = _ED.ColorEyedropper(grabs=grabs)

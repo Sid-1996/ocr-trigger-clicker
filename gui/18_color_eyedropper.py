@@ -58,7 +58,9 @@ class ColorEyedropper(QWidget):
             if pm.isNull():
                 continue
             img = pm.toImage().convertToFormat(QImage.Format.Format_RGB32)
-            grabs.append((screen.geometry(), img, screen.devicePixelRatioF()))
+            grabs.append((screen.geometry(), img, screen.devicePixelRatio()))
+        if not grabs:
+            return []
         return grabs
 
     def _locate(self, gpos: QPoint):
@@ -160,6 +162,18 @@ def pick_color_from_screen(parent_window=None) -> Optional[tuple[int, int, int]]
         QApplication.processEvents()
 
     picker = ColorEyedropper()
+    if not picker._grabs:
+        # 快照全部失敗（無法抓屏）：不開取色器，直接還原視窗
+        picker.deleteLater()
+        if parent_window:
+            if parent_window.isMaximized():
+                parent_window.showMaximized()
+            else:
+                parent_window.showNormal()
+            parent_window.raise_()
+            parent_window.activateWindow()
+            QApplication.processEvents()
+        return None
     picker._pos = QPoint(picker.geometry().center().x() + 40, picker.geometry().center().y() + 40)
     picker.setFocus()
     loop = QEventLoop()
