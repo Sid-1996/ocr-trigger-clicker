@@ -1,0 +1,20 @@
+#!/bin/sh
+# 存檔前自動把關：ruff 沒過就擋下這次存檔（commit）
+# 由 AGENTS.md「工作完成規範」延伸而來；設定方式見 .githooks/ 啟用說明。
+
+echo "[把關] 執行程式碼檢查（ruff）..."
+
+if ! uv run ruff check --fix .; then
+  echo ""
+  echo "[把關] 存檔被擋下：有檢查員修不好的問題（看上面的訊息）。"
+  echo "[把關] 請叫 AI 依訊息修正後再存檔一次。"
+  exit 1
+fi
+
+uv run ruff format . || exit 1
+
+# ruff 自動修正過的檔案，自動加回這次存檔
+git diff --cached --name-only | while IFS= read -r f; do git add -- "$f"; done
+
+echo "[把關] 通過，繼續存檔。"
+exit 0
