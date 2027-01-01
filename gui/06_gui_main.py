@@ -506,7 +506,8 @@ class _DragHandle(QLabel):
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
             self._drag_start = e.position().toPoint()
-        super().mousePressEvent(e)
+        # 不呼叫 super()：QLabel 會 ignore 導致事件上拋到列，按下把手就被展開
+        e.accept()
 
     def mouseMoveEvent(self, e):
         if not (e.buttons() & Qt.MouseButton.LeftButton):
