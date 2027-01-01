@@ -702,7 +702,9 @@ class _StepListWidget(QWidget):
         btn_del.clicked.connect(lambda checked, i=idx: self._delete_step(i))
         hl.addWidget(btn_del)
 
-        row.mousePressEvent = lambda e, i=idx: self._toggle_expand(i)
+        row.mousePressEvent = lambda e, i=idx: (
+            self._toggle_expand(i) if e.button() == Qt.MouseButton.LeftButton else None
+        )
         return row
 
     @staticmethod
@@ -869,10 +871,12 @@ class _StepListWidget(QWidget):
 
     def dropEvent(self, e):
         src = int(e.mimeData().data("step/index").data().decode())
-        if not self._collapse():
-            return
+        # 先清插入線：表單保存被拒而中止時，線不得殘留在畫面上
         target = self._drag_indicator_idx
         self._drag_indicator_idx = -1
+        self.update()
+        if not self._collapse():
+            return
         if target < 0 or target > len(self._steps):
             return
         adjusted = target if target < src else target - 1
