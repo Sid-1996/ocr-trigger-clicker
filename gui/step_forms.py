@@ -86,6 +86,7 @@ trim_template_dialog = _template_crop_mod.trim_template_dialog
 _template_picker_mod = load_sibling("template_picker", "gui/16_template_picker.py")
 pick_template_dialog = _template_picker_mod.pick_template_dialog
 _template_color_mask_mod = load_sibling("template_color_mask", "gui/17_template_color_mask.py")
+_color_eyedropper_mod = load_sibling("color_eyedropper", "gui/18_color_eyedropper.py")
 _stop_groups_mod = load_sibling("stop_groups_picker", "gui/stop_groups_picker.py")
 _StopGroupsPicker = _stop_groups_mod.StopGroupsPicker
 
@@ -4356,11 +4357,15 @@ class _ColorDetectStepForm(QWidget):
         self._swatch.clicked.connect(self._pick_color)
         self._pick_btn = QPushButton(T("step_form.color_detect_pick"))
         self._pick_btn.clicked.connect(self._pick_color)
+        self._screen_pick_btn = QPushButton(T("step_form.color_detect_pick_screen"))
+        self._screen_pick_btn.setToolTip(T("step_form.color_detect_pick_screen.tooltip"))
+        self._screen_pick_btn.clicked.connect(self._pick_color_from_screen)
         color_row = QWidget()
         cr = QHBoxLayout(color_row)
         cr.setContentsMargins(0, 0, 0, 0)
         cr.addWidget(self._swatch)
         cr.addWidget(self._color_edit)
+        cr.addWidget(self._screen_pick_btn)
         cr.addWidget(self._pick_btn)
         form.addRow(T("step_form.color_detect_color"), color_row)
         self._apply_color_preview()
@@ -4415,6 +4420,14 @@ class _ColorDetectStepForm(QWidget):
         if chosen.isValid():
             self._color_edit.setText(chosen.name().upper())
             self._apply_color_preview()
+
+    def _pick_color_from_screen(self):
+        rgb = _color_eyedropper_mod.pick_color_from_screen(self.window())
+        if rgb:
+            self._color_edit.setText(_color_eyedropper_mod.to_hex(rgb))
+            self._apply_color_preview()
+            self.save()
+            self._list.steps_changed.emit()
 
     def _pick_roi(self):
         if self._roi_cb:
