@@ -87,6 +87,7 @@ _template_picker_mod = load_sibling("template_picker", "gui/16_template_picker.p
 pick_template_dialog = _template_picker_mod.pick_template_dialog
 _template_color_mask_mod = load_sibling("template_color_mask", "gui/17_template_color_mask.py")
 _color_eyedropper_mod = load_sibling("color_eyedropper", "gui/18_color_eyedropper.py")
+_roi_color_pick_mod = load_sibling("roi_color_pick", "gui/19_roi_color_pick.py")
 _stop_groups_mod = load_sibling("stop_groups_picker", "gui/stop_groups_picker.py")
 _StopGroupsPicker = _stop_groups_mod.StopGroupsPicker
 
@@ -4422,15 +4423,102 @@ class _ColorDetectStepForm(QWidget):
             self._apply_color_preview()
 
     def _pick_color_from_screen(self):
-        rect = self._roi_screen_rect()
-        rgb = _color_eyedropper_mod.pick_color_from_screen(
-            self.window(), roi_screen_rect=rect, tolerance=self._tolerance.value()
-        )
-        if rgb:
-            self._color_edit.setText(_color_eyedropper_mod.to_hex(rgb))
+        result = self._open_on_image_picker()
+        if result is None:
+            # 沒選視窗/擷取失敗 → 退回全螢幕取色器
+            rect = self._roi_screen_rect()
+            rgb = _color_eyedropper_mod.pick_color_from_screen(
+                self.window(), roi_screen_rect=rect, tolerance=self._tolerance.value()
+            )
+            if rgb:
+                self._color_edit.setText(_color_eyedropper_mod.to_hex(rgb))
+                self._apply_color_preview()
+                self.save()
+                self._list.steps_changed.emit()
+            return
+        if result:
+            self._color_edit.setText(result["color"])
+            self._tolerance.setValue(int(result["tolerance"]))
+            self._min_percent.setValue(float(result["min_percent"]))
             self._apply_color_preview()
             self.save()
             self._list.steps_changed.emit()
+
+    def _capture_snapshot(self, title: str):
+        """目標視窗快照（前景模式會先縮小主視窗再復原）；失敗回 None。"""
+        mode = _get_interaction_mode()
+        hwnd = get_window_hwnd(title) if title else None
+        if mode != "pynput":
+            return capture_frame(mode, title, hwnd=hwnd)
+        win = self.window()
+        from PyQt6.QtWidgets import QMainWindow
+
+        _minimized = False
+        was_maxed = win.isMaximized() if isinstance(win, QMainWindow) else False
+        if isinstance(win, QMainWindow):
+            win.showMinimized()
+            QApplication.processEvents()
+            time.sleep(0.08)
+            activate_window(title)
+            time.sleep(0.12)
+            _minimized = True
+        try:
+            return capture_frame(mode, title, hwnd=hwnd)
+        finally:
+            if _minimized and isinstance(win, QMainWindow):
+                if was_maxed:
+                    win.showMaximized()
+                else:
+                    win.showNormal()
+                win.activateWindow()
+
+    def _roi_image_rect(self, title: str, img_w: int, img_h: int):
+        """偵測區域在快照影像內的像素矩形；無 ROI 回 None。"""
+        roi = self._roi
+        if roi.get("w", 0) <= 0 or roi.get("h", 0) <= 0:
+            return None
+        if roi.get("roi_coord") == "client":
+            wr = get_window_rect(title)
+            client_rect = get_client_rect_for_image(title, img_w, img_h) if title else None
+            if client_rect:
+                cx, cy, client_w, client_h = client_rect
+            else:
+                chrome = get_window_client_offset(title) or (0, 0)
+                cx, cy = chrome
+                client_w = (wr["w"] - 2 * cx) if wr else img_w
+                client_h = (wr["h"] - 2 * cy) if wr else img_h
+        else:  # 舊任務：全視窗比例
+            cx, cy = 0, 0
+            client_w, client_h = img_w, img_h
+        if client_w <= 0 or client_h <= 0:
+            return None
+        return {
+            "x": int(round(cx + roi["x"] * client_w)),
+            "y": int(round(cy + roi["y"] * client_h)),
+            "w": max(1, int(round(roi["w"] * client_w))),
+            "h": max(1, int(round(roi["h"] * client_h))),
+        }
+
+    def _open_on_image_picker(self):
+        """快照選色主路徑；未選視窗或擷取失敗回 None（由呼叫端退回全螢幕）。"""
+        win = self.window()
+        combo = getattr(win, "_window_combo", None)
+        title = combo.currentText() if combo else ""
+        if not title:
+            return None
+        img = self._capture_snapshot(title)
+        if img is None or img.size == 0:
+            return None
+        h, w = img.shape[:2]
+        roi_px = self._roi_image_rect(title, w, h)
+        return _roi_color_pick_mod.pick_roi_color_dialog(
+            self.window(),
+            img,
+            roi_px,
+            tolerance=self._tolerance.value(),
+            color_hex=self._valid_color_text(),
+            min_percent=self._min_percent.value(),
+        )
 
     def _roi_screen_rect(self):
         """偵測區域的螢幕絕對像素矩形；無視窗/無 ROI/換算失敗回 None。"""
