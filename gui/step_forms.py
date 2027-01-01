@@ -4422,12 +4422,45 @@ class _ColorDetectStepForm(QWidget):
             self._apply_color_preview()
 
     def _pick_color_from_screen(self):
-        rgb = _color_eyedropper_mod.pick_color_from_screen(self.window())
+        rect = self._roi_screen_rect()
+        rgb = _color_eyedropper_mod.pick_color_from_screen(
+            self.window(), roi_screen_rect=rect, tolerance=self._tolerance.value()
+        )
         if rgb:
             self._color_edit.setText(_color_eyedropper_mod.to_hex(rgb))
             self._apply_color_preview()
             self.save()
             self._list.steps_changed.emit()
+
+    def _roi_screen_rect(self):
+        """偵測區域的螢幕絕對像素矩形；無視窗/無 ROI/換算失敗回 None。"""
+        roi = self._roi
+        if roi.get("w", 0) <= 0 or roi.get("h", 0) <= 0:
+            return None
+        win = self.window()
+        combo = getattr(win, "_window_combo", None)
+        title = combo.currentText() if combo else ""
+        wr = get_window_rect(title) if title else None
+        if not wr or wr["w"] <= 0 or wr["h"] <= 0:
+            return None
+        if roi.get("roi_coord") == "client":
+            chrome = get_window_client_offset(title) or (0, 0)
+            client = get_window_client_size(title)
+            client_w, client_h = (
+                client if client else (wr["w"] - 2 * chrome[0], wr["h"] - 2 * chrome[1])
+            )
+            cx, cy = chrome
+        else:  # 舊任務：全視窗比例
+            cx, cy = 0, 0
+            client_w, client_h = wr["w"], wr["h"]
+        if client_w <= 0 or client_h <= 0:
+            return None
+        return (
+            int(round(wr["x"] + cx + roi["x"] * client_w)),
+            int(round(wr["y"] + cy + roi["y"] * client_h)),
+            max(1, int(round(roi["w"] * client_w))),
+            max(1, int(round(roi["h"] * client_h))),
+        )
 
     def _pick_roi(self):
         if self._roi_cb:

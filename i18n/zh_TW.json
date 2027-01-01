@@ -557,6 +557,8 @@
   "step_form.color_detect_pick_screen": "從畫面選色",
   "step_form.color_detect_pick_screen.tooltip": "跳出全螢幕放大鏡，直接點遊戲畫面上的顏色",
   "eyedropper.instruction": "移動滑鼠到想要的顏色上，點一下選取；按 Esc 取消。",
+  "eyedropper.suggest_hint": "偵測區域常見顏色（點一下選用）：",
+  "eyedropper.roi_pct": "區域符合 {pct}%",
   "step_form.color_tolerance": "顏色容差",
   "step_form.color_min_percent": "最少占比",
   "step_form.color_detect_hint": "顏色差一點也算（容差越大越寬鬆）；占比是區域內符合該顏色的像素比例。後面要點擊請用自訂座標。",

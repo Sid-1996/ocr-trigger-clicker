@@ -562,6 +562,8 @@
   "step_form.color_detect_pick_screen": "画面から選ぶ",
   "step_form.color_detect_pick_screen.tooltip": "全画面の拡大鏡で、ゲーム画面上の色をクリックして選択",
   "eyedropper.instruction": "マウスを目的の色に合わせてクリックで選択。Esc でキャンセル。",
+  "eyedropper.suggest_hint": "検出範囲の主要な色（クリックで選択）：",
+  "eyedropper.roi_pct": "範囲一致 {pct}%",
   "step_form.color_tolerance": "色の許容差",
   "step_form.color_min_percent": "最小割合",
   "step_form.color_detect_hint": "近い色も含みます（許容差が大きいほど緩い）；割合は範囲内で一致するピクセルの比率です。クリックはカスタム座標を使ってください。",
