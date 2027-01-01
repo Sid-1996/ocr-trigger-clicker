@@ -1,3 +1,4 @@
+import datetime
 import os
 import subprocess
 from pathlib import Path
@@ -158,7 +159,9 @@ def test_formal_release_retains_version_updates(tmp_path):
     assert b'__version__ = "9.9.9"' in _bytes(root, "_version.py")
     assert b'version = "9.9.9"' in _bytes(root, "pyproject.toml")
     assert b'version = "9.9.9"' in _bytes(root, "uv.lock")
-    assert b"2026-" in _bytes(root, "docs/dev/CHANGELOG.md")
+    # release.ps1 以 Get-Date "yyyy-MM-dd" 蓋章，斷言跟著今天走，不寫死年份
+    today = datetime.date.today().isoformat().encode()
+    assert today in _bytes(root, "docs/dev/CHANGELOG.md")
     assert _run(["git", "tag", "-l", "v9.9.9"], cwd=root).stdout.strip() == b"v9.9.9"
     assert _run(["git", "ls-remote", "--tags", str(remote)]).stdout.count(b"v9.9.9") >= 1
 
