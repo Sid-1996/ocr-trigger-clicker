@@ -93,6 +93,8 @@
 
 4. **add + commit + push**（一次完成）：指令見「Shell / Git 指令規範 → 提交流程」。commit 訊息格式：`feat` / `fix` / `refactor` / `docs` / `chore` + 冒號 + 中文說明。
 
+   > **pre-commit hook**（2027-01-01 啟用，`core.hooksPath=.githooks`）：每次 commit 會自動執行 `ruff check --fix .` + `ruff format .`，未過則擋下並列出行號與規則（`.githooks/pre-commit`）。被擋下時依訊息修正後重試 commit，不要用 `--no-verify` 繞過；hook 自動修好並重新加入 staged 的檔案屬正常行為。
+
 ---
 
 ## 提案/推薦前必做核實（防推測式建議）
