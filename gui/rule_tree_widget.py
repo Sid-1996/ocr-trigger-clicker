@@ -1,158 +1,218 @@
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QAbstractItemView, QTreeWidget
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QPainter, QPen
+from PyQt6.QtWidgets import QTreeWidget
+
+_INDICATOR_COLOR = "#4a90d9"
+_HOVER_EXPAND_MS = 600
 
 
 class RuleTreeWidget(QTreeWidget):
+    """規則樹拖曳：一律以「列中線」判定插入點，全部手動插位。
+
+    - 列上半 = 插到前面 / 進群組開頭；列下半 = 插到後面 / 進群組尾端
+    - 視口空白 = 放到最後（規則→最後一個同類群組尾端；群組→常駐監控前的最後一位）
+    - 常駐監控位置固定、不可成為插入點；其成員只能在群組內重排
+    - 不走 Qt 內建搬移（內建搬移與開啟中的動畫並用時，有搬移後節點隱形的已知毛病）
+    """
+
     reordered = pyqtSignal()
 
-    def dropEvent(self, event):
-        src = self.currentItem()
-        if src is None:
-            event.ignore()
-            return
-        src_data = src.data(0, Qt.ItemDataRole.UserRole)
-        indicator = self.dropIndicatorPosition()
-        target_item = self.itemAt(event.position().toPoint())
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._drop_indicator_y = -1
+        self._hover_item = None
+        self._hover_timer = QTimer(self)
+        self._hover_timer.setSingleShot(True)
+        self._hover_timer.timeout.connect(self._expand_hover_item)
 
-        # ── 攔截 1：src=rule 且 target=rule，一律手動插為 sibling（多選一起搬）──
-        if target_item and src_data and src_data[0] == "rule":
-            tgt_data = target_item.data(0, Qt.ItemDataRole.UserRole)
-            if tgt_data and tgt_data[0] == "rule":
-                parent = target_item.parent()
-                if parent is None:
-                    event.ignore()
-                    return
-                src_items = self._selected_rule_items() or [src]
-                if target_item in src_items:
-                    event.ignore()
-                    return
-                target_idx = parent.indexOfChild(target_item)
-
-                if indicator == QAbstractItemView.DropIndicatorPosition.AboveItem:
-                    insert_pos = target_idx
-                elif indicator == QAbstractItemView.DropIndicatorPosition.BelowItem:
-                    insert_pos = target_idx + 1
-                else:
-                    rect = self.visualItemRect(target_item)
-                    mouse_y = event.position().toPoint().y()
-                    insert_pos = (
-                        target_idx
-                        if mouse_y < (rect.top() + rect.height() // 2)
-                        else target_idx + 1
-                    )
-
-                if self._move_rules_into(parent, insert_pos) is None:
-                    event.ignore()
-                    return
-                self.reordered.emit()
-                event.setDropAction(Qt.DropAction.IgnoreAction)
-                event.accept()
-                return
-
-            # ── 攔截 2：rule → 頂層群組標題；放行 Qt 預設會變成頂層孤兒節點 ──
-            if tgt_data and tgt_data[0] in ("group", "bg_group") and target_item.parent() is None:
-                if tgt_data[0] == "bg_group":
-                    # 常駐監控成員由 background 屬性決定、位置固定，不接受拖入
-                    event.ignore()
-                    return
-                # 標題上緣 → 群組頭；下緣 → 群組尾
-                insert_pos = (
-                    0
-                    if indicator == QAbstractItemView.DropIndicatorPosition.AboveItem
-                    else target_item.childCount()
-                )
-                if self._move_rules_into(target_item, insert_pos) is None:
-                    event.ignore()
-                    return
-                self.reordered.emit()
-                event.setDropAction(Qt.DropAction.IgnoreAction)
-                event.accept()
-                return
-
-        # ── OnItem：rule → group 交給內建（append 為 child）；其餘拒絕 ──
-        if indicator == QAbstractItemView.DropIndicatorPosition.OnItem:
-            if src_data and src_data[0] == "rule" and target_item:
-                tgt_data = target_item.data(0, Qt.ItemDataRole.UserRole)
-                if (
-                    tgt_data
-                    and tgt_data[0] == "group"
-                    and all(self._is_rule_item(it) for it in self.selectedItems())
-                ):
-                    super().dropEvent(event)
-                    self.reordered.emit()
-                    return
-            event.ignore()
-            return
-
-        # 非 rule（群組頂層重排）交給內建；但混選規則時內建會把規則移成頂層孤兒
-        if not src_data or src_data[0] != "rule":
-            if any(self._is_rule_item(it) for it in self.selectedItems()):
-                event.ignore()
-                return
-            super().dropEvent(event)
-            self.reordered.emit()
-            return
-
-        # rule 落到其餘位置（頂層 rule、視口空白）一律拒絕，避免孤兒節點
-        event.ignore()
-
-    def dragMoveEvent(self, event):
-        src = self.currentItem()
-        if src is None:
-            event.ignore()
-            return
-        src_data = src.data(0, Qt.ItemDataRole.UserRole)
-        target = self.itemAt(event.position().toPoint())
-        tdata = target.data(0, Qt.ItemDataRole.UserRole) if target else None
-
-        if src_data and src_data[0] == "group":
-            # 群組只能在頂層重排：不可丟進子節點、不可壓上其他群組、
-            # 也不可排到常駐監控旁（列表重建時常駐監控固定在最後，排了也會跳回去）
-            if target:
-                if target.parent():
-                    event.ignore()
-                    return
-                if tdata and tdata[0] == "bg_group":
-                    event.ignore()
-                    return
-                if self.dropIndicatorPosition() == QAbstractItemView.DropIndicatorPosition.OnItem:
-                    event.ignore()
-                    return
-        elif src_data and src_data[0] == "rule":
-            # rule 不得變頂層孤兒：不可拖到視口空白，也不可拖向常駐監控標題
-            if target is None:
-                event.ignore()
-                return
-            if tdata and tdata[0] == "bg_group":
-                event.ignore()
-                return
-
-        super().dragMoveEvent(event)
-
-    # ── helpers ──
+    # ── 小工具 ──
 
     @staticmethod
-    def _is_rule_item(item) -> bool:
-        d = item.data(0, Qt.ItemDataRole.UserRole)
-        return bool(d and d[0] == "rule")
+    def _kind(item):
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        return data[0] if data else None
 
     @staticmethod
     def _is_bg_node(item) -> bool:
-        d = item.data(0, Qt.ItemDataRole.UserRole)
-        return bool(d and d[0] == "bg_group")
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        return bool(data and data[0] == "bg_group")
 
-    def _selected_rule_items(self) -> list:
-        return [it for it in self.selectedItems() if self._is_rule_item(it)]
+    def _bg_item(self):
+        for i in range(self.topLevelItemCount()):
+            item = self.topLevelItem(i)
+            if self._kind(item) == "bg_group":
+                return item
+        return None
 
-    def _move_rules_into(self, parent, insert_pos: int):
-        """把所有選取的 rule 依序搬到 parent 下 insert_pos。
+    def _last_group_item(self, want_bg: bool):
+        """最後一個指定類型的頂層群組項目（由底部往上找）。"""
+        for i in range(self.topLevelItemCount() - 1, -1, -1):
+            item = self.topLevelItem(i)
+            kind = self._kind(item)
+            if want_bg and kind == "bg_group":
+                return item
+            if not want_bg and kind == "group":
+                return item
+        return None
+
+    def _selected_items(self, kind: str) -> list:
+        return [it for it in self.selectedItems() if self._kind(it) == kind]
+
+    @staticmethod
+    def _is_upper(pos, item) -> bool:
+        rect = item.treeWidget().visualItemRect(item)
+        return pos.y() < rect.top() + rect.height() // 2
+
+    # ── 插入點解析 ──
+
+    def _resolve_drop_target(self, src, pos):
+        src_kind = self._kind(src) if src is not None else None
+        if src_kind == "rule":
+            return self._resolve_rule_drop(src, pos)
+        if src_kind == "group":
+            return self._resolve_group_drop(pos)
+        return None
+
+    def _resolve_rule_drop(self, src, pos):
+        item = self.itemAt(pos)
+        if item is None:
+            # 視口空白：放到最後一個同類群組的尾端
+            want_bg = src.parent() is not None and self._is_bg_node(src.parent())
+            group = self._last_group_item(want_bg)
+            if group is None:
+                return None
+            return (group, group.childCount())
+        kind = self._kind(item)
+        if kind == "bg_group":
+            return None
+        if kind == "group":
+            return (item, 0 if self._is_upper(pos, item) else item.childCount())
+        if kind == "rule":
+            parent = item.parent()
+            if parent is None:
+                return None  # 頂層規則不應存在（防禦）
+            idx = parent.indexOfChild(item)
+            return (parent, idx if self._is_upper(pos, item) else idx + 1)
+        return None
+
+    def _resolve_group_drop(self, pos):
+        item = self.itemAt(pos)
+        if item is None:
+            # 視口空白：排到常駐監控之前的最後一位（常駐監控固定在尾端）
+            bg = self._bg_item()
+            idx = self.indexOfTopLevelItem(bg) if bg is not None else self.topLevelItemCount()
+            return (None, idx)
+        if self._kind(item) == "group":
+            idx = self.indexOfTopLevelItem(item)
+            return (None, idx if self._is_upper(pos, item) else idx + 1)
+        return None
+
+    # ── 插入線 ──
+
+    def _indicator_y(self, target) -> int:
+        parent, index = target
+        if parent is None:
+            if index < self.topLevelItemCount():
+                return self.visualItemRect(self.topLevelItem(index)).top()
+            last = self.topLevelItem(self.topLevelItemCount() - 1)
+            if last is not None:
+                return self.visualItemRect(last).bottom() + 1
+            return 0
+        if index < parent.childCount():
+            child = parent.child(index)
+            rect = self.visualItemRect(child)
+            if rect.height() > 0 and not child.isHidden():
+                return rect.top()
+            # 群組收合或子列不可見：線畫在群組列下緣
+            return self.visualItemRect(parent).bottom() + 1
+        last_child = parent.child(parent.childCount() - 1)
+        rect = self.visualItemRect(last_child)
+        if rect.height() > 0 and not last_child.isHidden():
+            return rect.bottom() + 1
+        return self.visualItemRect(parent).bottom() + 1
+
+    def clear_drop_indicator(self):
+        if self._drop_indicator_y != -1:
+            self._drop_indicator_y = -1
+            self.viewport().update()
+
+    # ── 事件 ──
+
+    def dragMoveEvent(self, event):
+        pos = event.position().toPoint()
+        self._update_hover_expand(self.itemAt(pos))
+        target = self._resolve_drop_target(self.currentItem(), pos)
+        y = self._indicator_y(target) if target else -1
+        if y != self._drop_indicator_y:
+            self._drop_indicator_y = y
+            self.viewport().update()
+        if target is None:
+            event.ignore()
+            return
+        event.accept()
+
+    def dragLeaveEvent(self, event):
+        self._end_hover_expand()
+        self.clear_drop_indicator()
+        super().dragLeaveEvent(event)
+
+    def dropEvent(self, event):
+        self._end_hover_expand()
+        src = self.currentItem()
+        pos = event.position().toPoint()
+        target = self._resolve_drop_target(src, pos)
+        self.clear_drop_indicator()
+        if src is None or target is None:
+            event.ignore()
+            return
+        # 單選丟回自己那一列：位置不變，不動資料也不觸發存檔
+        kind_items = self._selected_items(self._kind(src)) or [src]
+        if len(kind_items) == 1 and self.itemAt(pos) is src:
+            event.setDropAction(Qt.DropAction.IgnoreAction)
+            event.accept()
+            return
+        parent, index = target
+        if not self._move_selection(src, parent, index):
+            event.ignore()
+            return
+        self.reordered.emit()
+        # 搬移已手動完成；回報非 MoveAction 以免 Qt 內建再刪一次來源列
+        event.setDropAction(Qt.DropAction.IgnoreAction)
+        event.accept()
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        y = self._drop_indicator_y
+        if y < 0:
+            return
+        painter = QPainter(self.viewport())
+        pen = QPen(QColor(_INDICATOR_COLOR))
+        pen.setWidth(2)
+        painter.setPen(pen)
+        painter.drawLine(0, y, self.viewport().width(), y)
+        painter.end()
+
+    # ── 搬移 ──
+
+    def _move_selection(self, src, parent, index) -> bool:
+        kind = self._kind(src)
+        # 拖曳來源一定入選；若選取清單為空（測試環境直接 setCurrentItem），退回單一來源
+        items = self._selected_items(kind) or [src]
+        if kind == "rule":
+            return self._move_rules_into(items, parent, index) is not None
+        if kind == "group" and parent is None:
+            return self._move_groups_into(items, index)
+        return False
+
+    def _move_rules_into(self, items: list, parent, insert_pos: int):
+        """把 rule 清單依序搬到 parent 下 insert_pos。
 
         常駐監控（bg_group）內的規則只能在 bg_group 內重排，一般規則不可進入；
         不合規的項目原地不動。回傳最後搬入的項目（全部不合法時為 None）。
         """
         target_is_bg = self._is_bg_node(parent)
         last = None
-        for it in self._selected_rule_items():
+        for it in items:
             old_parent = it.parent()
             if old_parent is None:
                 continue
@@ -169,3 +229,44 @@ class RuleTreeWidget(QTreeWidget):
         if last is not None:
             self.setCurrentItem(last)
         return last
+
+    def _move_groups_into(self, items: list, root_index: int) -> bool:
+        """把 group 清單依序搬到頂層 root_index。"""
+        last = None
+        for it in items:
+            old_idx = self.indexOfTopLevelItem(it)
+            if old_idx < 0:
+                continue
+            taken = self.takeTopLevelItem(old_idx)
+            if old_idx < root_index:
+                root_index -= 1
+            root_index = max(0, min(root_index, self.topLevelItemCount()))
+            self.insertTopLevelItem(root_index, taken)
+            root_index += 1
+            last = taken
+        if last is not None:
+            self.setCurrentItem(last)
+        return last is not None
+
+    # ── 拖曳懸停自動展開 ──
+
+    def _update_hover_expand(self, item):
+        if item is self._hover_item:
+            return
+        self._end_hover_expand()
+        if item is None or self._kind(item) != "group":
+            return
+        if item.childCount() == 0 or item.isExpanded():
+            return
+        self._hover_item = item
+        self._hover_timer.start(_HOVER_EXPAND_MS)
+
+    def _end_hover_expand(self):
+        self._hover_timer.stop()
+        self._hover_item = None
+
+    def _expand_hover_item(self):
+        item = self._hover_item
+        self._end_hover_expand()
+        if item is not None and self._kind(item) == "group":
+            item.setExpanded(True)
