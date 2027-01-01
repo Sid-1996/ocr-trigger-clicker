@@ -1254,6 +1254,24 @@ class MainLoop:
         except (TypeError, ValueError):
             min_percent = 50.0
 
+        if params.get("mode", "region") == "point":
+            # 單點辨識：只檢查一個像素（比例座標），顏色差 ≤ 容差即通過
+            point = params.get("point") if isinstance(params.get("point"), dict) else {}
+            try:
+                px_f = float(point.get("x", -1.0))
+                py_f = float(point.get("y", -1.0))
+            except (TypeError, ValueError):
+                return StepResult("stop", detail=T("exec_log.detail.color_point_invalid"))
+            px, py = self._resolve_point(px_f, py_f, ctx.rect, point.get("roi_coord"))
+            h_img, w_img = ctx.img.shape[:2]
+            if not (0 <= px < w_img and 0 <= py < h_img):
+                return StepResult("stop", detail=T("exec_log.detail.color_point_invalid"))
+            b, g, r = (int(v) for v in ctx.img[py, px])
+            if all(abs(a - t) <= tolerance for a, t in zip((r, g, b), rgb)):
+                self._fail_since.pop(f"{rule.id}:{ctx.step_idx}", None)
+                return StepResult("continue")
+            return self._handle_on_fail(params, ctx, rule)
+
         roi = self._resolve_roi(params.get("roi", {}), ctx.rect)
         h_img, w_img = ctx.img.shape[:2]
         if any(roi.get(k, 0) != 0 for k in ("w", "h")):

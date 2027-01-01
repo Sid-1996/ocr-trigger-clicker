@@ -4326,6 +4326,21 @@ class _ColorDetectStepForm(QWidget):
         form = QFormLayout(self)
         form.setContentsMargins(12, 6, 12, 6)
 
+        self._mode = p.get("mode", "region")
+        if self._mode not in ("region", "point"):
+            self._mode = "region"
+        _point = p.get("point") if isinstance(p.get("point"), dict) else {}
+        self._point = {"x": _point.get("x", 0), "y": _point.get("y", 0)}
+        if "roi_coord" in _point:
+            self._point["roi_coord"] = _point["roi_coord"]
+
+        self._mode_combo = _NoWheelCombo()
+        self._mode_combo.addItem(T("step_form.color_mode_region"), "region")
+        self._mode_combo.addItem(T("step_form.color_mode_point"), "point")
+        _idx = self._mode_combo.findData(self._mode)
+        self._mode_combo.setCurrentIndex(_idx if _idx >= 0 else 0)
+        form.addRow(T("step_form.color_detect_mode"), self._mode_combo)
+
         roi = p.get("roi", {}) if isinstance(p.get("roi", {}), dict) else {}
         self._roi = {
             "x": roi.get("x", 0),
@@ -4347,6 +4362,8 @@ class _ColorDetectStepForm(QWidget):
         rr.addWidget(self._roi_label)
         rr.addWidget(self._roi_btn)
         form.addRow(T("step_form.detect_region"), roi_row)
+        self._roi_row = roi_row
+        self._roi_row_label = form.labelForField(roi_row)
 
         _raw_color = p.get("color", "#FF0000")
         self._color_edit = QLineEdit(_raw_color if isinstance(_raw_color, str) else "")
@@ -4388,6 +4405,11 @@ class _ColorDetectStepForm(QWidget):
         except (TypeError, ValueError):
             self._min_percent.setValue(50.0)
         form.addRow(T("step_form.color_min_percent"), self._min_percent)
+        self._min_percent_label = form.labelForField(self._min_percent)
+
+        self._point_label = QLabel(self._fmt_point_label())
+        form.addRow(T("step_form.color_detect_point"), self._point_label)
+        self._point_row_label = form.labelForField(self._point_label)
 
         self._after_delay = _NoWheelSpin()
         self._after_delay.setRange(0, 60000)
@@ -4404,6 +4426,8 @@ class _ColorDetectStepForm(QWidget):
         hint.setWordWrap(True)
         hint.setStyleSheet("color: #888; font-size: 11px;")
         form.addRow(hint)
+        self._apply_mode_visibility()
+        self._mode_combo.currentIndexChanged.connect(self._on_mode_changed)
 
     def _valid_color_text(self) -> str:
         t = self._color_edit.text().strip()
@@ -4423,26 +4447,108 @@ class _ColorDetectStepForm(QWidget):
             self._apply_color_preview()
 
     def _pick_color_from_screen(self):
-        result = self._open_on_image_picker()
-        if result is None:
-            # 沒選視窗/擷取失敗 → 退回全螢幕取色器
-            rect = self._roi_screen_rect()
-            rgb = _color_eyedropper_mod.pick_color_from_screen(
-                self.window(), roi_screen_rect=rect, tolerance=self._tolerance.value()
-            )
-            if rgb:
-                self._color_edit.setText(_color_eyedropper_mod.to_hex(rgb))
-                self._apply_color_preview()
-                self.save()
-                self._list.steps_changed.emit()
+        win = self.window()
+        combo = getattr(win, "_window_combo", None)
+        title = combo.currentText() if combo else ""
+        status = getattr(win, "_status_bar", None)
+
+        def _msg(text):
+            if status is not None:
+                status.showMessage(text, 6000)
+
+        if self._mode == "point" and not title:
+            _msg(T("step_form.color_detect_point_needs_window"))
             return
-        if result:
-            self._color_edit.setText(result["color"])
-            self._tolerance.setValue(int(result["tolerance"]))
-            self._min_percent.setValue(float(result["min_percent"]))
+        if title:
+            img = self._capture_snapshot(title)
+            if img is not None and img.size != 0:
+                result = self._open_dialog(img, title)
+                if result is None:
+                    return  # 使用者取消：不動作、不另開視窗
+                self._apply_pick_result(result, title, img.shape[1], img.shape[0])
+                return
+            _msg(T("step_form.color_detect_capture_failed"))
+            if self._mode == "point":
+                return
+        # 區域模式且沒選視窗/擷取失敗 → 全螢幕取色器
+        rect = self._roi_screen_rect()
+        rgb = _color_eyedropper_mod.pick_color_from_screen(
+            self.window(), roi_screen_rect=rect, tolerance=self._tolerance.value()
+        )
+        if rgb:
+            self._color_edit.setText(_color_eyedropper_mod.to_hex(rgb))
             self._apply_color_preview()
             self.save()
             self._list.steps_changed.emit()
+
+    def _open_dialog(self, img, title: str):
+        h, w = img.shape[:2]
+        roi_px = self._roi_image_rect(title, w, h) if self._mode == "region" else None
+        return _roi_color_pick_mod.pick_roi_color_dialog(
+            self.window(),
+            img,
+            roi_px,
+            tolerance=self._tolerance.value(),
+            color_hex=self._valid_color_text(),
+            min_percent=self._min_percent.value(),
+            mode=self._mode,
+        )
+
+    def _apply_pick_result(self, result: dict, title: str, img_w: int, img_h: int):
+        self._color_edit.setText(result["color"])
+        self._tolerance.setValue(int(result["tolerance"]))
+        if self._mode == "point":
+            px, py = result["point_px"]
+            self._point = self._point_to_ratio(title, px, py, img_w, img_h)
+            self._point_label.setText(self._fmt_point_label())
+        else:
+            self._min_percent.setValue(float(result["min_percent"]))
+        self._apply_color_preview()
+        self.save()
+        self._list.steps_changed.emit()
+
+    def _point_to_ratio(self, title: str, px: int, py: int, img_w: int, img_h: int) -> dict:
+        """快照像素座標 → 視窗比例座標（client 優先，失敗退全視窗比例）。"""
+        client_rect = get_client_rect_for_image(title, img_w, img_h) if title else None
+        if client_rect:
+            cx, cy, client_w, client_h = client_rect
+        else:
+            chrome = get_window_client_offset(title) or (0, 0)
+            cx, cy = chrome
+            wr = get_window_rect(title)
+            client_w = (wr["w"] - 2 * cx) if wr else img_w
+            client_h = (wr["h"] - 2 * cy) if wr else img_h
+        if client_w <= 0 or client_h <= 0:
+            return {"x": px / max(1, img_w), "y": py / max(1, img_h)}
+        return {
+            "x": max(0.0, min(1.0, (px - cx) / client_w)),
+            "y": max(0.0, min(1.0, (py - cy) / client_h)),
+            "roi_coord": "client",
+        }
+
+    def _fmt_point_label(self) -> str:
+        x, y = self._point.get("x", 0), self._point.get("y", 0)
+        if not x and not y:
+            return T("step_form.color_detect_point_none")
+        return f"({x * 100:.1f}%, {y * 100:.1f}%)"
+
+    def _apply_mode_visibility(self):
+        region = self._mode == "region"
+        self._roi_row.setVisible(region)
+        if self._roi_row_label is not None:
+            self._roi_row_label.setVisible(region)
+        self._min_percent.setVisible(region)
+        if self._min_percent_label is not None:
+            self._min_percent_label.setVisible(region)
+        self._point_label.setVisible(not region)
+        if self._point_row_label is not None:
+            self._point_row_label.setVisible(not region)
+
+    def _on_mode_changed(self, _idx):
+        self._mode = self._mode_combo.currentData()
+        self._apply_mode_visibility()
+        self.save()
+        self._list.steps_changed.emit()
 
     def _capture_snapshot(self, title: str):
         """目標視窗快照（前景模式會先縮小主視窗再復原）；失敗回 None。"""
@@ -4499,27 +4605,6 @@ class _ColorDetectStepForm(QWidget):
             "h": max(1, int(round(roi["h"] * client_h))),
         }
 
-    def _open_on_image_picker(self):
-        """快照選色主路徑；未選視窗或擷取失敗回 None（由呼叫端退回全螢幕）。"""
-        win = self.window()
-        combo = getattr(win, "_window_combo", None)
-        title = combo.currentText() if combo else ""
-        if not title:
-            return None
-        img = self._capture_snapshot(title)
-        if img is None or img.size == 0:
-            return None
-        h, w = img.shape[:2]
-        roi_px = self._roi_image_rect(title, w, h)
-        return _roi_color_pick_mod.pick_roi_color_dialog(
-            self.window(),
-            img,
-            roi_px,
-            tolerance=self._tolerance.value(),
-            color_hex=self._valid_color_text(),
-            min_percent=self._min_percent.value(),
-        )
-
     def _roi_screen_rect(self):
         """偵測區域的螢幕絕對像素矩形；無視窗/無 ROI/換算失敗回 None。"""
         roi = self._roi
@@ -4562,7 +4647,9 @@ class _ColorDetectStepForm(QWidget):
                 self._list.steps_changed.emit()
 
     def save(self):
+        self._step.params["mode"] = self._mode
         self._step.params["roi"] = dict(self._roi)
+        self._step.params["point"] = dict(self._point)
         self._step.params["color"] = self._color_edit.text().strip()
         self._step.params["tolerance"] = self._tolerance.value()
         self._step.params["min_percent"] = self._min_percent.value()

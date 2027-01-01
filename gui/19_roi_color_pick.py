@@ -1,15 +1,17 @@
-"""偵測區域內選色對話框（顏色偵測步驟「從畫面選色」主路徑）。
+"""偵測畫面選色對話框（顏色偵測步驟「從畫面選色」主路徑）。
 
-以目標視窗快照為底，亮框標示偵測區域，直接在快照上點顏色（含放大鏡）；
-右側即時顯示「符合幾 %、門檻幾 %」判決，可調容差與門檻、一鍵「幫我配好
-門檻」（實測值打安全折）。回傳 {"color", "tolerance", "min_percent"}。
+以目標視窗快照為底，雙模式：
+- region：亮框偵測區域並放大顯示（點擊只落在區域內），右側即時判決
+  「符合幾 %、門檻幾 %」，可調容差與門檻、一鍵「幫我配好門檻」。
+- point：整張快照可點，選定一個像素當「單點」（放大鏡輔助），無占比門檻。
+回傳 region：{"color","tolerance","min_percent"}；point：{"color","tolerance","point_px"}。
 """
 
 from typing import Optional
 
 import cv2
 import numpy as np
-from PyQt6.QtCore import QRect, Qt, pyqtSignal
+from PyQt6.QtCore import QPoint, QRect, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QPainter, QPen
 from PyQt6.QtWidgets import (
     QDialog,
@@ -31,6 +33,7 @@ to_hex = _eyedropper.to_hex
 
 _HALF = 10  # 放大鏡半徑（裝置像素）
 _CELL = 12  # 放大鏡每格大小
+_THUMB_W = 150  # 整窗縮圖寬度
 
 
 def bgr_to_qimage(bgr: np.ndarray) -> QImage:
@@ -41,28 +44,43 @@ def bgr_to_qimage(bgr: np.ndarray) -> QImage:
 
 
 class _SnapshotView(QWidget):
-    """快照顯示：亮框偵測區域、懸停放大鏡與色碼、點擊取色。"""
+    """快照顯示：可只顯示某個裁切區域（offset 對回原圖座標）、懸停放大鏡、點擊取色。"""
 
-    color_picked = pyqtSignal(int, int)  # 圖片像素座標
-    color_hovered = pyqtSignal(int, int)  # 圖片像素座標（滑鼠移動）
+    color_picked = pyqtSignal(int, int)  # 原圖像素座標
+    color_hovered = pyqtSignal(int, int)  # 原圖像素座標（滑鼠移動）
 
-    def __init__(self, image: QImage, roi_px: Optional[QRect], parent=None):
+    def __init__(
+        self,
+        image: QImage,
+        view_rect: Optional[QRect] = None,
+        parent=None,
+    ):
         super().__init__(parent)
-        self._img = image
-        self._roi = roi_px
+        self._full = image
+        if view_rect is not None and view_rect.isValid():
+            self._view = QRect(view_rect)
+            self._crop = image.copy(self._view)
+        else:
+            self._view = None
+            self._crop = image
+        self._point: Optional[tuple[int, int]] = None  # 單點標記（原圖座標）
         self.setMinimumSize(420, 320)
         self.setCursor(Qt.CursorShape.CrossCursor)
         self.setMouseTracking(True)
         self._hover_px: Optional[tuple[int, int]] = None
-        self._hover_widget_pos = None
+        self._hover_widget_pos = QPoint(0, 0)
+
+    def set_point(self, x: int, y: int):
+        self._point = (x, y)
+        self.update()
 
     def _fit_rect(self) -> QRect:
-        if self._img.isNull():
+        if self._crop.isNull():
             return QRect()
         avail = self.rect()
-        scale = min(avail.width() / self._img.width(), avail.height() / self._img.height())
-        w = max(1, int(self._img.width() * scale))
-        h = max(1, int(self._img.height() * scale))
+        scale = min(avail.width() / self._crop.width(), avail.height() / self._crop.height())
+        w = max(1, int(self._crop.width() * scale))
+        h = max(1, int(self._crop.height() * scale))
         return QRect(
             avail.x() + (avail.width() - w) // 2,
             avail.y() + (avail.height() - h) // 2,
@@ -77,7 +95,7 @@ class _SnapshotView(QWidget):
         if not fit.isValid():
             painter.end()
             return
-        scaled = self._img.scaled(
+        scaled = self._crop.scaled(
             fit.size(),
             Qt.AspectRatioMode.IgnoreAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
@@ -85,22 +103,29 @@ class _SnapshotView(QWidget):
         painter.drawImage(fit, scaled)
         painter.setPen(QPen(QColor(80, 80, 80), 1))
         painter.drawRect(fit.adjusted(0, 0, -1, -1))
-        if self._roi is not None:
-            sx = fit.width() / self._img.width()
-            sy = fit.height() / self._img.height()
-            roi = QRect(
-                fit.x() + int(self._roi.x() * sx),
-                fit.y() + int(self._roi.y() * sy),
-                max(2, int(self._roi.width() * sx)),
-                max(2, int(self._roi.height() * sy)),
-            )
+        if self._view is not None:
+            # 放大顯示的就是偵測區域：以亮黃框標示邊界
             painter.setPen(QPen(QColor(255, 214, 10), 2))
-            painter.drawRect(roi)
+            painter.drawRect(fit.adjusted(1, 1, -2, -2))
+
+        # 單點標記（在檢視範圍內才畫）
+        if self._point is not None:
+            px, py = self._point
+            if self._to_view_px(px, py) is not None:
+                ox = self._view.x() if self._view else 0
+                oy = self._view.y() if self._view else 0
+                fx = fit.x() + (px - ox) * fit.width() / self._crop.width()
+                fy = fit.y() + (py - oy) * fit.height() / self._crop.height()
+                painter.setPen(QPen(QColor(255, 255, 255), 2))
+                painter.setBrush(QColor(255, 214, 10))
+                painter.drawEllipse(QPoint(int(fx), int(fy)), 6, 6)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+
         # 放大鏡
         if self._hover_px is not None:
             hx, hy = self._hover_px
             crop = QRect(hx - _HALF, hy - _HALF, 2 * _HALF + 1, 2 * _HALF + 1).intersected(
-                self._img.rect()
+                self._full.rect()
             )
             if not crop.isEmpty():
                 size = (2 * _HALF + 1) * _CELL
@@ -108,7 +133,7 @@ class _SnapshotView(QWidget):
                 ly = self._hover_widget_pos.y() + 20
                 lx = max(2, min(self.width() - size - 2, lx))
                 ly = max(2, min(self.height() - size - 2, ly))
-                sub = self._img.copy(crop).scaled(
+                sub = self._full.copy(crop).scaled(
                     crop.width() * _CELL,
                     crop.height() * _CELL,
                     Qt.AspectRatioMode.IgnoreAspectRatio,
@@ -117,20 +142,53 @@ class _SnapshotView(QWidget):
                 painter.drawImage(lx, ly, sub)
                 painter.setPen(QPen(QColor(255, 255, 255), 2))
                 painter.drawRect(lx, ly, sub.width() - 1, sub.height() - 1)
+
+        # 整窗縮圖對照（只在放大顯示局部時出現）
+        if self._view is not None and self._view.size() != self._full.size():
+            tw = min(_THUMB_W, self.width() // 4)
+            th = max(1, int(self._full.height() * tw / self._full.width()))
+            tx, ty = 8, self.height() - th - 8
+            thumb = self._full.scaled(
+                tw,
+                th,
+                Qt.AspectRatioMode.IgnoreAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            painter.drawImage(tx, ty, thumb)
+            painter.setPen(QPen(QColor(255, 214, 10), 1))
+            painter.drawRect(
+                tx + int(self._view.x() * tw / self._full.width()),
+                ty + int(self._view.y() * th / self._full.height()),
+                max(2, int(self._view.width() * tw / self._full.width())),
+                max(2, int(self._view.height() * th / self._full.height())),
+            )
+            painter.setPen(QPen(QColor(120, 120, 120), 1))
+            painter.drawRect(tx - 1, ty - 1, tw + 1, th + 1)
         painter.end()
+
+    def _to_view_px(self, x: int, y: int):
+        """原圖座標是否落在檢視範圍內；是則回傳裁切內座標。"""
+        ox = self._view.x() if self._view else 0
+        oy = self._view.y() if self._view else 0
+        vx, vy = x - ox, y - oy
+        if 0 <= vx < self._crop.width() and 0 <= vy < self._crop.height():
+            return vx, vy
+        return None
 
     def _to_image_px(self, widget_pos) -> Optional[tuple[int, int]]:
         fit = self._fit_rect()
         if not fit.isValid() or not fit.contains(widget_pos):
             return None
-        x = int((widget_pos.x() - fit.x()) * self._img.width() / fit.width())
-        y = int((widget_pos.y() - fit.y()) * self._img.height() / fit.height())
-        x = max(0, min(self._img.width() - 1, x))
-        y = max(0, min(self._img.height() - 1, y))
-        return (x, y)
+        x = int((widget_pos.x() - fit.x()) * self._crop.width() / fit.width())
+        y = int((widget_pos.y() - fit.y()) * self._crop.height() / fit.height())
+        x = max(0, min(self._crop.width() - 1, x))
+        y = max(0, min(self._crop.height() - 1, y))
+        ox = self._view.x() if self._view else 0
+        oy = self._view.y() if self._view else 0
+        return (x + ox, y + oy)
 
     def pixel_rgb(self, x: int, y: int) -> tuple[int, int, int]:
-        c = self._img.pixelColor(x, y)
+        c = self._full.pixelColor(x, y)
         return (c.red(), c.green(), c.blue())
 
     def mouseMoveEvent(self, event):
@@ -161,26 +219,27 @@ class RoiColorPickDialog(QDialog):
         tolerance: int = 40,
         color_hex: str = "",
         min_percent: float = 50.0,
+        mode: str = "region",
         parent=None,
     ):
         super().__init__(parent)
         self.setWindowTitle(T("roi_color_pick.title"))
         self.setModal(True)
-        self.resize(980, 620)
+        self.resize(1040, 700)
+        self._mode = mode if mode in ("region", "point") else "region"
         self._bgr = snapshot_bgr
         self._img = bgr_to_qimage(snapshot_bgr)
         h, w = snapshot_bgr.shape[:2]
-        self._roi = (
-            QRect(int(roi_px["x"]), int(roi_px["y"]), int(roi_px["w"]), int(roi_px["h"]))
-            if roi_px
-            else None
-        )
-        if self._roi is not None:
-            self._roi = self._roi.intersected(QRect(0, 0, w, h))
-            if self._roi.isEmpty():
-                self._roi = None
+        roi = None
+        if roi_px and self._mode == "region":
+            roi = QRect(int(roi_px["x"]), int(roi_px["y"]), int(roi_px["w"]), int(roi_px["h"]))
+            roi = roi.intersected(QRect(0, 0, w, h))
+            if roi.isEmpty():
+                roi = None
+        self._roi = roi
         self._roi_bgr = self._crop_roi_bgr()
         self._picked: Optional[tuple[int, int, int]] = None
+        self._point_px: Optional[tuple[int, int]] = None
         if color_hex:
             try:
                 self._picked = (
@@ -192,7 +251,8 @@ class RoiColorPickDialog(QDialog):
                 self._picked = None
         self._result: Optional[dict] = None
 
-        self._view = _SnapshotView(self._img, self._roi, self)
+        view_rect = self._roi if self._roi is not None else None
+        self._view = _SnapshotView(self._img, view_rect, self)
         self._view.color_picked.connect(self._on_picked)
         self._view.color_hovered.connect(self._on_hovered)
 
@@ -210,14 +270,16 @@ class RoiColorPickDialog(QDialog):
         tol_row.addWidget(self._tol_slider, 1)
         tol_row.addWidget(self._tol_value)
 
-        need_row = QHBoxLayout()
-        need_row.addWidget(QLabel(T("roi_color_pick.min_percent")))
+        self._need_row_widget = QWidget()
+        need_layout = QHBoxLayout(self._need_row_widget)
+        need_layout.setContentsMargins(0, 0, 0, 0)
+        need_layout.addWidget(QLabel(T("roi_color_pick.min_percent")))
         self._need_spin = QDoubleSpinBox()
         self._need_spin.setRange(0.0, 100.0)
         self._need_spin.setDecimals(1)
         self._need_spin.setSuffix("%")
         self._need_spin.setValue(float(min_percent))
-        need_row.addWidget(self._need_spin)
+        need_layout.addWidget(self._need_spin)
 
         self._auto_btn = QPushButton(T("roi_color_pick.auto_tune"))
         self._auto_btn.clicked.connect(self._auto_tune)
@@ -233,12 +295,14 @@ class RoiColorPickDialog(QDialog):
         pick_row.addWidget(self._hex_label, 1)
         right.addLayout(pick_row)
         right.addLayout(tol_row)
-        right.addLayout(need_row)
-        right.addWidget(self._auto_btn)
+        if self._mode == "region":
+            right.addWidget(self._need_row_widget)
+            right.addWidget(self._auto_btn)
         right.addWidget(self._verdict)
         right.addWidget(self._hover_label)
         right.addStretch(1)
-        hint = QLabel(T("roi_color_pick.hint"))
+        hint_key = "roi_color_pick.hint" if self._mode == "region" else "roi_color_pick.hint_point"
+        hint = QLabel(T(hint_key))
         hint.setWordWrap(True)
         hint.setStyleSheet("color:#888; font-size:11px;")
         right.addWidget(hint)
@@ -258,7 +322,12 @@ class RoiColorPickDialog(QDialog):
         btn_row.addWidget(cancel_btn)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(T("roi_color_pick.instruction")))
+        instr_key = (
+            "roi_color_pick.instruction"
+            if self._mode == "region"
+            else "roi_color_pick.instruction_point"
+        )
+        layout.addWidget(QLabel(T(instr_key)))
         layout.addLayout(body, 1)
         layout.addLayout(btn_row)
 
@@ -268,6 +337,8 @@ class RoiColorPickDialog(QDialog):
         self._refresh_verdict()
 
     def _crop_roi_bgr(self) -> Optional[np.ndarray]:
+        if self._mode != "region":
+            return None
         if self._roi is None:
             return self._bgr.reshape(-1, 3)
         r = self._roi
@@ -281,13 +352,19 @@ class RoiColorPickDialog(QDialog):
 
     def _on_picked(self, x: int, y: int):
         self._picked = self._view.pixel_rgb(x, y)
+        if self._mode == "point":
+            self._point_px = (x, y)
+            self._view.set_point(x, y)
         self._sync_picked_ui()
         self._refresh_verdict()
 
     def _on_hovered(self, x: int, y: int):
         rgb = self._view.pixel_rgb(x, y)
-        pct = self._roi_pct(rgb)
-        self._hover_label.setText(f"{to_hex(rgb)}  ({T('eyedropper.roi_pct', pct=pct)})")
+        text = to_hex(rgb)
+        if self._mode == "region":
+            pct = self._roi_pct(rgb)
+            text += f"  ({T('eyedropper.roi_pct', pct=pct)})"
+        self._hover_label.setText(text)
 
     def _roi_pct(self, rgb: tuple[int, int, int]) -> int:
         if self._roi_bgr is None:
@@ -305,7 +382,12 @@ class RoiColorPickDialog(QDialog):
         if self._picked is None:
             self._verdict.setText(T("roi_color_pick.no_color"))
             self._verdict.setStyleSheet("color:#888;")
-            self._auto_btn.setEnabled(False)
+            if self._mode == "region":
+                self._auto_btn.setEnabled(False)
+            return
+        if self._mode == "point":
+            self._verdict.setText(T("roi_color_pick.point_set", color=to_hex(self._picked)))
+            self._verdict.setStyleSheet("color:#4caf50; font-weight:bold;")
             return
         pct = self._roi_pct(self._picked)
         need = self._need_spin.value()
@@ -332,11 +414,21 @@ class RoiColorPickDialog(QDialog):
         if self._picked is None:
             self.reject()
             return
-        self._result = {
-            "color": to_hex(self._picked),
-            "tolerance": self._tol_slider.value(),
-            "min_percent": self._need_spin.value(),
-        }
+        if self._mode == "point":
+            if self._point_px is None:
+                self.reject()
+                return
+            self._result = {
+                "color": to_hex(self._picked),
+                "tolerance": self._tol_slider.value(),
+                "point_px": self._point_px,
+            }
+        else:
+            self._result = {
+                "color": to_hex(self._picked),
+                "tolerance": self._tol_slider.value(),
+                "min_percent": self._need_spin.value(),
+            }
         self.accept()
 
     def keyPressEvent(self, event):
@@ -353,7 +445,9 @@ def pick_roi_color_dialog(
     tolerance: int = 40,
     color_hex: str = "",
     min_percent: float = 50.0,
+    mode: str = "region",
 ) -> Optional[dict]:
-    dlg = RoiColorPickDialog(snapshot_bgr, roi_px, tolerance, color_hex, min_percent, parent)
+    """開啟模態選色對話框；取消回 None，確認回 dict。"""
+    dlg = RoiColorPickDialog(snapshot_bgr, roi_px, tolerance, color_hex, min_percent, mode, parent)
     dlg.exec()
     return dlg._result

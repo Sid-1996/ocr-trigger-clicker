@@ -318,11 +318,21 @@ def _step_summary(step, rules_provider=None) -> str:
         return " ".join(parts)
     if t == "color_detect":
         color = p.get("color", "")
-        roi = p.get("roi", {})
-        zero_roi = all(roi.get(k, 0) == 0 for k in ("x", "y", "w", "h"))
-        parts = [color if color else T("summary.not_set")]
-        parts.append(T("summary.whole_window") if zero_roi else _fmt_roi(roi))
-        parts.append(T("summary.format_color_min_percent", percent=p.get("min_percent", 50)))
+        if p.get("mode", "region") == "point":
+            pt = p.get("point") or {}
+            parts = [
+                T(
+                    "summary.format_color_point",
+                    color=color if color else T("summary.not_set"),
+                    point=_fmt_point(pt.get("x", 0), pt.get("y", 0)),
+                )
+            ]
+        else:
+            roi = p.get("roi", {})
+            zero_roi = all(roi.get(k, 0) == 0 for k in ("x", "y", "w", "h"))
+            parts = [color if color else T("summary.not_set")]
+            parts.append(T("summary.whole_window") if zero_roi else _fmt_roi(roi))
+            parts.append(T("summary.format_color_min_percent", percent=p.get("min_percent", 50)))
         of = _of_summary(p.get("on_fail", "stop"), rules_provider)
         if of:
             parts.append(f"| {of}")
