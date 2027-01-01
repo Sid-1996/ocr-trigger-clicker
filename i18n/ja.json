@@ -580,6 +580,7 @@
   "roi_color_pick.title": "画面から選ぶ",
   "roi_color_pick.instruction": "画像上の目的の色をクリックしてください（明るい枠内がおすすめ）。拡大鏡がカーソルに追従します。",
   "roi_color_pick.no_color": "色が未選択",
+  "roi_color_pick.pick_first": "先に画面上で色をクリックしてから「OK」を押してください。",
   "roi_color_pick.tolerance": "許容差:",
   "roi_color_pick.min_percent": "しきい値（割合）:",
   "roi_color_pick.auto_tune": "しきい値を自動設定",

@@ -110,3 +110,55 @@ def test_roi_intersect_clamps_out_of_bounds():
     dlg = _dialog(roi_px={"x": 100, "y": 50, "w": 999, "h": 999})
     assert dlg._roi == QRect(100, 50, 60, 70)  # 裁進 160x120 影像範圍
     dlg.deleteLater()
+
+
+def test_apply_without_pick_stays_open_with_hint():
+    """沒選色按確認：不靜默關閉，改為提示先點色（qa 打磨）。"""
+    dlg = _dialog()
+    fired = []
+    dlg.rejected.connect(lambda: fired.append(1))
+    dlg._apply()
+    assert dlg._result is None  # 沒產生結果
+    assert not fired  # 對話框沒被關掉（沒呼叫 reject）
+    assert "請先在畫面上點" in dlg._verdict.text()
+    dlg.deleteLater()
+
+
+def test_auto_level_without_pick_shows_hint():
+    """先選「讓程式自己判斷」但還沒點色：提示先點色，不要靜默無反應。"""
+    dlg = _dialog()
+    auto_idx = dlg._level_combo.findData("auto")
+    dlg._level_combo.setCurrentIndex(auto_idx)
+    assert "請先在畫面上點" in dlg._verdict.text()
+    dlg.deleteLater()
+
+
+def test_point_recapture_regrabs_color_at_point():
+    """單點模式重新截圖後：自動取同一座標的新顏色。"""
+    dlg = _dialog(mode="point", color_hex="#FF0000")
+    dlg._on_picked(10, 10)  # 選在紅色區
+    assert dlg._picked == (255, 0, 0)
+    dlg._point_px = (150, 60)  # 使用者之後選在右半綠色區的座標
+
+    new_img = np.zeros((120, 160, 3), dtype=np.uint8)
+    new_img[:] = (0, 255, 0)  # 新快照：全綠（BGR）
+    dlg._recapture_cb = lambda: new_img
+    dlg._recapture()
+    assert dlg._picked == (0, 255, 0)  # 自動重取該點的新顏色（RGB）
+    assert dlg._point_px == (150, 60)  # 座標不變
+    assert dlg._swatch.toolTip() == "#00FF00"
+    dlg.deleteLater()
+
+
+def test_point_recapture_clamps_point_into_new_image():
+    """新快照尺寸縮小時，單點座標夾進新影像範圍。"""
+    dlg = _dialog(mode="point")
+    dlg._on_picked(10, 10)
+    dlg._point_px = (150, 100)
+    small = np.zeros((60, 100, 3), dtype=np.uint8)  # 100x60，比原 160x120 小
+    small[:] = (255, 0, 0)  # BGR 藍
+    dlg._recapture_cb = lambda: small
+    dlg._recapture()
+    assert dlg._point_px == (99, 59)
+    assert dlg._picked == (0, 0, 255)  # RGB 藍
+    dlg.deleteLater()

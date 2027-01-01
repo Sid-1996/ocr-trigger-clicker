@@ -399,6 +399,10 @@ class RoiColorPickDialog(QDialog):
         if lv == "auto":
             if self._picked is not None:
                 self._auto_tune()
+            else:
+                # 還沒選色：提示先點色，不要靜默無反應
+                self._verdict.setText(T("roi_color_pick.pick_first"))
+                self._verdict.setStyleSheet("color:#e67e22; font-weight:bold;")
             return
         self._need_spin.setValue(_LEVEL_PERCENTS.get(lv, 55.0))
         self._refresh_verdict()
@@ -501,11 +505,22 @@ class RoiColorPickDialog(QDialog):
         self._roi_bgr = self._crop_roi_bgr()
         view_rect = self._roi if self._roi is not None else None
         self._view.set_snapshot(self._img, view_rect)
+        if self._mode == "point" and self._point_px is not None:
+            # 單點模式重截後自動取該座標的新顏色（座標不變、顏色跟上最新畫面）
+            px, py = self._point_px
+            px = max(0, min(self._img.width() - 1, px))
+            py = max(0, min(self._img.height() - 1, py))
+            self._point_px = (px, py)
+            self._picked = self._view.pixel_rgb(px, py)
+            self._view.set_point(px, py)
+            self._sync_picked_ui()
         self._refresh_verdict()
 
     def _apply(self):
         if self._picked is None:
-            self.reject()
+            # 沒選色就按確認：留在對話框並提示，不靜默關閉（使用者不會以為存好了）
+            self._verdict.setText(T("roi_color_pick.pick_first"))
+            self._verdict.setStyleSheet("color:#e67e22; font-weight:bold;")
             return
         if self._mode == "point":
             if self._point_px is None:

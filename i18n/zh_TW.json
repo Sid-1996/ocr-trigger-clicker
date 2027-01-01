@@ -575,6 +575,7 @@
   "roi_color_pick.title": "從畫面選色",
   "roi_color_pick.instruction": "直接點圖片上的目標顏色（建議點在亮框內）；放大鏡會跟著游標。",
   "roi_color_pick.no_color": "尚未選色",
+  "roi_color_pick.pick_first": "請先在畫面上點一個顏色，再按確認。",
   "roi_color_pick.tolerance": "容差:",
   "roi_color_pick.min_percent": "門檻（占比）:",
   "roi_color_pick.auto_tune": "幫我配好門檻",

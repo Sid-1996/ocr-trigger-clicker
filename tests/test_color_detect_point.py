@@ -218,6 +218,20 @@ def test_form_level_combo_writes_percent():
     assert step.params["mode"] == "region"
 
 
+def test_form_manual_hex_edit_saves_on_editing_finished():
+    """手動輸入色碼：editingFinished 後存進 params 並刷新摘要（qa 打磨）。"""
+    lst, form, step = _form({"color": "#FF0000"})
+    form._color_edit.setText("#34C759")
+    form._color_edit.editingFinished.emit()
+    assert step.params["color"] == "#34C759"
+
+
+def test_form_no_palette_button_in_main_row():
+    """主列只留「從畫面選色」：調色盤入口收斂到色塊點擊（qa 打磨）。"""
+    _lst, form, _step = _form({"color": "#FF0000"})
+    assert not hasattr(form, "_pick_btn")
+
+
 def test_form_point_mode_hides_roi_and_level():
     _lst, form, _step = _form({"mode": "point", "color": "#FF0000", "point": {"x": 0.25, "y": 0.5}})
     assert form._mode == "point"

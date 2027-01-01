@@ -4369,12 +4369,12 @@ class _ColorDetectStepForm(QWidget):
         self._color_edit = QLineEdit(_raw_color if isinstance(_raw_color, str) else "")
         self._color_edit.setToolTip(T("step_form.color_detect_hint"))
         self._color_edit.textChanged.connect(self._apply_color_preview)
+        # 手動輸入色碼也要存檔（只靠選色流程存檔會漏掉手打/貼上的情境）
+        self._color_edit.editingFinished.connect(self._on_color_edited)
         self._swatch = QPushButton()
         self._swatch.setFixedWidth(36)
         self._swatch.setToolTip(T("step_form.color_detect_pick"))
         self._swatch.clicked.connect(self._pick_color)
-        self._pick_btn = QPushButton(T("step_form.color_detect_pick"))
-        self._pick_btn.clicked.connect(self._pick_color)
         self._screen_pick_btn = QPushButton(T("step_form.color_detect_pick_screen"))
         self._screen_pick_btn.setToolTip(T("step_form.color_detect_pick_screen.tooltip"))
         self._screen_pick_btn.clicked.connect(self._pick_color_from_screen)
@@ -4384,7 +4384,6 @@ class _ColorDetectStepForm(QWidget):
         cr.addWidget(self._swatch)
         cr.addWidget(self._color_edit)
         cr.addWidget(self._screen_pick_btn)
-        cr.addWidget(self._pick_btn)
         form.addRow(T("step_form.color_detect_color"), color_row)
         self._apply_color_preview()
 
@@ -4463,6 +4462,11 @@ class _ColorDetectStepForm(QWidget):
     def _apply_color_preview(self):
         valid = self._valid_color_text()
         self._swatch.setStyleSheet(f"background: {valid if valid else '#888888'};")
+
+    def _on_color_edited(self):
+        """手動輸入/貼上色碼後存檔並刷新步驟摘要。"""
+        self.save()
+        self._list.steps_changed.emit()
 
     def _pick_color(self):
         from PyQt6.QtWidgets import QColorDialog

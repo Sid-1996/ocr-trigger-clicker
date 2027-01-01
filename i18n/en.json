@@ -575,6 +575,7 @@
   "roi_color_pick.title": "Pick color from screen",
   "roi_color_pick.instruction": "Click the target color on the image (preferably inside the bright box); a magnifier follows the cursor.",
   "roi_color_pick.no_color": "No color picked",
+  "roi_color_pick.pick_first": "Pick a color on the picture first, then press OK.",
   "roi_color_pick.tolerance": "Tolerance:",
   "roi_color_pick.min_percent": "Threshold (share):",
   "roi_color_pick.auto_tune": "Auto-set threshold",
