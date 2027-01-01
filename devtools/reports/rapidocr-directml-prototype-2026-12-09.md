@@ -65,10 +65,17 @@
 **本 Prototype 的正確啟用方式**：
 
 ```python
-kwargs = dict(det_limit_type="max", det_limit_side_len=480, use_cls=False,
-              rec_model_path=..., rec_keys_path=..., rec_img_shape=[3,48,320],
-              rec_batch_num=1,
-              det_use_dml=True, rec_use_dml=True)   # 關鍵：前綴式 kwargs
+kwargs = dict(
+    det_limit_type="max",
+    det_limit_side_len=480,
+    use_cls=False,
+    rec_model_path=...,
+    rec_keys_path=...,
+    rec_img_shape=[3, 48, 320],
+    rec_batch_num=1,
+    det_use_dml=True,
+    rec_use_dml=True,
+)  # 關鍵：前綴式 kwargs
 engine = RapidOCR(**kwargs)
 ```
 

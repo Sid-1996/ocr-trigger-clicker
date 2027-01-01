@@ -12,8 +12,9 @@
 
 ```python
 titles = {m["window_title"].strip() for m in metas if ...}
-modes  = {m["interaction_mode"] for m in metas if ...}
-if len(titles) == 1: binding["window_title"] = ...
+modes = {m["interaction_mode"] for m in metas if ...}
+if len(titles) == 1:
+    binding["window_title"] = ...
 ```
 
 set 收集時**直接濾掉缺少／空白／無效值的 Session**，因此「只有一個 Session 提供值」時 `len(set)==1` 仍成立，會把該值寫入新任務。這違反 P0 建立的契約「所有 Session 一致才寫入」，可能把某個 Session 的視窗或互動模式誤套到整份新任務，尤其在合併多段錄製時。
