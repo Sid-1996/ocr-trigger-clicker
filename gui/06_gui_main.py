@@ -318,11 +318,12 @@ def _step_summary(step, rules_provider=None) -> str:
         return " ".join(parts)
     if t == "color_detect":
         color = p.get("color", "")
+        absent = p.get("expect", "present") == "absent"
         if p.get("mode", "region") == "point":
             pt = p.get("point") or {}
             parts = [
                 T(
-                    "summary.format_color_point",
+                    "summary.format_color_point_absent" if absent else "summary.format_color_point",
                     color=color if color else T("summary.not_set"),
                     point=_fmt_point(pt.get("x", 0), pt.get("y", 0)),
                 )
@@ -333,12 +334,19 @@ def _step_summary(step, rules_provider=None) -> str:
             parts = [color if color else T("summary.not_set")]
             parts.append(T("summary.whole_window") if zero_roi else _fmt_roi(roi))
             _mp = float(p.get("min_percent", 50))
-            _lv = (
-                "summary.color_level_appear"
-                if _mp <= 20
-                else ("summary.color_level_majority" if _mp <= 80 else "summary.color_level_entire")
-            )
-            parts.append(T(_lv))
+            if absent:
+                parts.append(T("summary.format_color_absent", percent=("%g" % _mp)))
+            else:
+                _lv = (
+                    "summary.color_level_appear"
+                    if _mp <= 20
+                    else (
+                        "summary.color_level_majority"
+                        if _mp <= 80
+                        else "summary.color_level_entire"
+                    )
+                )
+                parts.append(T(_lv))
         of = _of_summary(p.get("on_fail", "stop"), rules_provider)
         if of:
             parts.append(f"| {of}")

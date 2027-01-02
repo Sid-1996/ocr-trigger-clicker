@@ -1253,6 +1253,8 @@ class MainLoop:
             min_percent = max(0.0, min(100.0, float(params.get("min_percent", 50))))
         except (TypeError, ValueError):
             min_percent = 50.0
+        # expect="absent"：反向條件——顏色不足/不符才算通過（用來做「低體力提醒」這類 if-not）
+        is_absent = params.get("expect", "present") == "absent"
 
         if params.get("mode", "region") == "point":
             # 單點辨識：只檢查一個像素（比例座標），顏色差 ≤ 容差即通過
@@ -1270,14 +1272,20 @@ class MainLoop:
             if not (0 <= px < w_img and 0 <= py < h_img):
                 return StepResult("stop", detail=T("exec_log.detail.color_point_invalid"))
             b, g, r = (int(v) for v in ctx.img[py, px])
-            if all(abs(a - t) <= tolerance for a, t in zip((r, g, b), rgb)):
+            matched = all(abs(a - t) <= tolerance for a, t in zip((r, g, b), rgb))
+            if (not matched) if is_absent else matched:
                 self._fail_since.pop(f"{rule.id}:{ctx.step_idx}", None)
                 return StepResult("continue")
             result = self._handle_on_fail(params, ctx, rule)
             actual = "#{:02X}{:02X}{:02X}".format(r, g, b)
             target = "#{:02X}{:02X}{:02X}".format(*rgb)
             # 實測顏色比籠統的「失敗停止」更有診斷價值，一律覆寫
-            result.detail = T("exec_log.detail.color_point_miss", actual=actual, target=target)
+            detail_key = (
+                "exec_log.detail.color_point_still_match"
+                if is_absent
+                else "exec_log.detail.color_point_miss"
+            )
+            result.detail = T(detail_key, actual=actual, target=target)
             return result
 
         roi = self._resolve_roi(params.get("roi", {}), ctx.rect)
@@ -1290,13 +1298,19 @@ class MainLoop:
         else:
             region = ctx.img
         fraction = _color_match_fraction(region, rgb, tolerance)
-        if fraction * 100 >= min_percent:
+        matched = fraction * 100 >= min_percent
+        if (not matched) if is_absent else matched:
             self._fail_since.pop(f"{rule.id}:{ctx.step_idx}", None)
             return StepResult("continue")
         result = self._handle_on_fail(params, ctx, rule)
         # 實測百分比比籠統的「失敗停止」更有診斷價值，一律覆寫
+        detail_key = (
+            "exec_log.detail.color_region_still"
+            if is_absent
+            else "exec_log.detail.color_region_miss"
+        )
         result.detail = T(
-            "exec_log.detail.color_region_miss",
+            detail_key,
             pct=int(round(fraction * 100)),
             need=("%g" % min_percent),
         )

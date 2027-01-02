@@ -4298,9 +4298,233 @@ class _TypeTextStepForm(QWidget):
             pass
 
 
+class _OnFailEditor(QWidget):
+    """共用「不符合時做什麼（on_fail）」編輯器：可收合，save() 寫回 params["on_fail"]。
+
+    選項與存檔格式和圖片比對／文字偵測的 on_fail 區塊一致（stop/advance/skip/jump/key/notify）。
+    """
+
+    def __init__(
+        self,
+        step,
+        idx,
+        step_count,
+        rules_provider=None,
+        exclude_rule_id="",
+        groups_provider=None,
+        parent=None,
+    ):
+        super().__init__(parent)
+        self._step = step
+        self._idx = idx
+        self._step_count = step_count
+        self._rules_provider = rules_provider
+        self._exclude_rule_id = exclude_rule_id
+        self._groups_provider = groups_provider
+        p = step.params
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(4)
+
+        self._expanded = False
+        self._toggle_btn = QPushButton(T("step_form.toggle_fail_collapsed"))
+        self._toggle_btn.setFlat(True)
+        self._toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._toggle_btn.setStyleSheet(
+            "QPushButton { text-align: left; border: none; color: #888; }"
+        )
+        self._toggle_btn.clicked.connect(self._toggle)
+        outer.addWidget(self._toggle_btn)
+
+        self._container = QWidget()
+        self._container.setVisible(False)
+        of_form = QFormLayout(self._container)
+        of_form.setContentsMargins(0, 0, 0, 0)
+        self._form = of_form
+        outer.addWidget(self._container)
+
+        self._action = _NoWheelCombo()
+        self._action.addItem(T("step_form.of_skip_once"), "stop")
+        self._action.addItem(T("step_form.of_skip_rule"), "advance")
+        self._action.addItem(T("step_form.of_jump_step"), "skip")
+        self._action.addItem(T("step_form.of_jump_rule"), "jump")
+        self._action.addItem(T("step_form.of_key_continue"), "key")
+        self._action.addItem(T("step_form.of_notify_stop"), "notify")
+        for _i, _tip_key in enumerate(
+            (
+                "step_form.of_skip_once_tip",
+                "step_form.of_skip_rule_tip",
+                "step_form.of_jump_step_tip",
+                "step_form.of_jump_rule_tip",
+                "step_form.of_key_continue_tip",
+                "step_form.of_notify_stop_tip",
+            )
+        ):
+            self._action.setItemData(_i, T(_tip_key), Qt.ItemDataRole.ToolTipRole)
+
+        raw_of = p.get("on_fail", "stop")
+        default_notify_msg = ""
+        default_notify_groups: list[str] = []
+        if isinstance(raw_of, dict):
+            of_act = raw_of.get("action", "stop")
+            if of_act == "notify":
+                default_notify_msg = raw_of.get("message", "")
+                default_notify_groups = raw_of.get("stop_groups", [])
+        else:
+            of_act = raw_of
+        if not default_notify_groups:
+            own = _rule_own_group_id(self._exclude_rule_id, self._groups_provider)
+            if own:
+                default_notify_groups = [own]
+        idx_of = self._action.findData(of_act)
+        if idx_of >= 0:
+            self._action.setCurrentIndex(idx_of)
+        self._action.currentIndexChanged.connect(self._on_action_changed)
+        of_form.addRow(T("step_form.action"), self._action)
+
+        self._fail_duration = _NoWheelDoubleSpin()
+        self._fail_duration.setRange(0.0, 30.0)
+        self._fail_duration.setSingleStep(0.5)
+        self._fail_duration.setSuffix(T("step_form.of_skip_suffix"))
+        self._fail_duration.setDecimals(1)
+        default_duration = raw_of.get("fail_duration_sec", 0.0) if isinstance(raw_of, dict) else 0.0
+        try:
+            default_duration = float(default_duration)
+        except (TypeError, ValueError):
+            default_duration = 0.0
+        self._fail_duration.setValue(default_duration)
+        of_form.addRow(T("step_form.fail_duration"), self._fail_duration)
+
+        self._skip_row = QWidget()
+        sf = QHBoxLayout(self._skip_row)
+        sf.setContentsMargins(0, 0, 0, 0)
+        self._skip_combo = _NoWheelCombo()
+        self._skip_combo.addItem(T("step_form.this_rule_end"), self._step_count)
+        start = self._idx + 2  # 1-based, after current
+        for i in range(start, self._step_count + 1):
+            self._skip_combo.addItem(T("step_form.step_n", i=i), i - 1)
+        if isinstance(raw_of, dict) and raw_of.get("skip_to", -1) >= 0:
+            idx_s = self._skip_combo.findData(raw_of.get("skip_to"))
+            if idx_s >= 0:
+                self._skip_combo.setCurrentIndex(idx_s)
+        sf.addWidget(QLabel(T("step_form.skip_to")))
+        sf.addWidget(self._skip_combo)
+        sf.addStretch()
+        of_form.addRow("", self._skip_row)
+
+        self._jump_row = QWidget()
+        jf = QHBoxLayout(self._jump_row)
+        jf.setContentsMargins(0, 0, 0, 0)
+        self._jump_combo = _NoWheelCombo()
+        _populate_rule_combo(
+            self._jump_combo,
+            rules_provider() if rules_provider else [],
+            groups_provider() if groups_provider else [],
+            self._exclude_rule_id,
+        )
+        if isinstance(raw_of, dict) and raw_of.get("action") == "jump":
+            target_id = raw_of.get("rule_id", "")
+            j_idx = self._jump_combo.findData(target_id)
+            if j_idx < 0 and target_id:
+                self._jump_combo.addItem(T("step_form.unknown_rule", id=target_id), target_id)
+                j_idx = self._jump_combo.count() - 1
+            self._jump_combo.setCurrentIndex(max(j_idx, 0))
+        jf.addWidget(QLabel(T("step_form.skip_to")))
+        jf.addWidget(self._jump_combo)
+        jf.addStretch()
+        of_form.addRow("", self._jump_row)
+
+        self._key = _make_key_combo()
+        if isinstance(raw_of, dict) and raw_of.get("action") == "key":
+            k_idx = self._key.findData(raw_of.get("key", ""))
+            if k_idx >= 0:
+                self._key.setCurrentIndex(k_idx)
+        self._key_row = QWidget()
+        kf = QHBoxLayout(self._key_row)
+        kf.setContentsMargins(0, 0, 0, 0)
+        kf.addWidget(QLabel(T("step_form.press_key")))
+        kf.addWidget(self._key)
+        kf.addWidget(QLabel(T("step_form.then_continue")))
+        kf.addStretch()
+        of_form.addRow("", self._key_row)
+
+        self._notify_msg = QLineEdit()
+        self._notify_msg.setPlaceholderText(
+            _default_notify_preview(
+                self._exclude_rule_id,
+                self._rules_provider,
+                self._groups_provider,
+                default_notify_groups,
+            )
+        )
+        self._notify_msg.setText(default_notify_msg)
+        of_form.addRow(T("step_form.notify_message"), self._notify_msg)
+        self._notify_groups = _StopGroupsPicker(
+            groups_provider=groups_provider,
+            selected=default_notify_groups,
+        )
+        of_form.addRow(T("step_form.stop_groups"), self._notify_groups)
+        self._on_action_changed()
+
+    def _toggle(self):
+        self._expanded = not self._expanded
+        self._container.setVisible(self._expanded)
+        self._toggle_btn.setText(
+            T("step_form.toggle_fail_expanded")
+            if self._expanded
+            else T("step_form.toggle_fail_collapsed")
+        )
+
+    def _on_action_changed(self, _idx=None):
+        action = self._action.currentData()
+        self._skip_row.setVisible(action == "skip")
+        self._jump_row.setVisible(action == "jump")
+        self._key_row.setVisible(action == "key")
+        is_notify = action == "notify"
+        _set_form_row_visible(self._form, self._notify_msg, is_notify)
+        _set_form_row_visible(self._form, self._notify_groups, is_notify)
+
+    def save(self):
+        p = self._step.params
+        action = self._action.currentData()
+        fail_duration = self._fail_duration.value()
+        if action == "stop":
+            if fail_duration > 0:
+                p["on_fail"] = {"action": "stop", "fail_duration_sec": fail_duration}
+            else:
+                p["on_fail"] = "stop"
+        elif action == "skip":
+            p["on_fail"] = {
+                "action": "skip",
+                "skip_to": self._skip_combo.currentData() or 0,
+                "fail_duration_sec": fail_duration,
+            }
+        elif action == "jump":
+            p["on_fail"] = {
+                "action": "jump",
+                "rule_id": self._jump_combo.currentData() or "",
+                "fail_duration_sec": fail_duration,
+            }
+        elif action == "key":
+            p["on_fail"] = {
+                "action": "key",
+                "key": self._key.currentData() or self._key.currentText(),
+                "fail_duration_sec": fail_duration,
+            }
+        elif action == "advance":
+            p["on_fail"] = {"action": "advance", "fail_duration_sec": fail_duration}
+        elif action == "notify":
+            p["on_fail"] = {
+                "action": "notify",
+                "message": self._notify_msg.text().strip(),
+                "stop_groups": self._notify_groups.selected_ids(),
+                "fail_duration_sec": fail_duration,
+            }
+
+
 class _ColorDetectStepForm(QWidget):
-    """顏色偵測表單。v1 不含 on_fail 編輯器：save() 不觸碰既有 on_fail，
-    手改 JSON 設定過的失敗處理會被保留（預設 stop）。"""
+    """顏色偵測表單（區域／單點 × 正向／反向條件），含「不符合時做什麼」編輯器。"""
 
     def __init__(
         self,
@@ -4387,6 +4611,17 @@ class _ColorDetectStepForm(QWidget):
         form.addRow(T("step_form.color_detect_color"), color_row)
         self._apply_color_preview()
 
+        # 條件方向：正向（看到顏色就通過）／反向（顏色不足或消失才通過）
+        self._expect = p.get("expect", "present")
+        if self._expect not in ("present", "absent"):
+            self._expect = "present"
+        self._expect_combo = _NoWheelCombo()
+        self._expect_combo.addItem(T("step_form.color_expect_present"), "present")
+        self._expect_combo.addItem(T("step_form.color_expect_absent"), "absent")
+        self._expect_combo.setCurrentIndex(1 if self._expect == "absent" else 0)
+        self._expect_combo.setToolTip(T("step_form.color_expect_tooltip"))
+        form.addRow(T("step_form.color_expect_label"), self._expect_combo)
+
         self._tolerance = _NoWheelSpin()
         self._tolerance.setRange(0, 255)
         try:
@@ -4430,6 +4665,7 @@ class _ColorDetectStepForm(QWidget):
         tuning_form.setContentsMargins(0, 0, 0, 0)
         tuning_form.addRow(T("step_form.color_tolerance"), self._tolerance)
         tuning_form.addRow(T("step_form.color_min_percent"), self._min_percent)
+        self._min_percent_label = tuning_form.labelForField(self._min_percent)
         form.addRow(self._tuning_box)
 
         self._point_label = QLabel(self._fmt_point_label())
@@ -4447,13 +4683,25 @@ class _ColorDetectStepForm(QWidget):
         self._after_delay.setToolTip(T("tooltip.detect_after_delay"))
         form.addRow(T("step_form.detect_after_delay_label"), self._after_delay)
 
+        self._on_fail_editor = _OnFailEditor(
+            step,
+            idx,
+            step_count,
+            rules_provider=rules_provider,
+            exclude_rule_id=exclude_rule_id,
+            groups_provider=groups_provider,
+        )
+        form.addRow(self._on_fail_editor)
+
         hint = QLabel(T("step_form.color_detect_hint"))
         hint.setWordWrap(True)
         hint.setStyleSheet("color: #888; font-size: 11px;")
         form.addRow(hint)
+        self._relabel_levels()
         self._apply_mode_visibility()
         self._mode_combo.currentIndexChanged.connect(self._on_mode_changed)
         self._level_combo.currentIndexChanged.connect(self._on_level_changed)
+        self._expect_combo.currentIndexChanged.connect(self._on_expect_changed)
 
     def _valid_color_text(self) -> str:
         t = self._color_edit.text().strip()
@@ -4524,6 +4772,7 @@ class _ColorDetectStepForm(QWidget):
             min_percent=self._min_percent.value(),
             mode=self._mode,
             recapture_cb=lambda: self._capture_snapshot(title),
+            expect=self._expect,
         )
 
     def _apply_pick_result(self, result: dict, title: str, img_w: int, img_h: int):
@@ -4581,6 +4830,31 @@ class _ColorDetectStepForm(QWidget):
     def _toggle_tuning(self):
         self._tuning_expanded = not self._tuning_expanded
         self._tuning_box.setVisible(self._tuning_expanded)
+
+    def _relabel_levels(self):
+        """程度選項的白話文字隨條件方向切換（正向：多明顯才繼續／反向：少到什麼程度才通過）。"""
+        absent = self._expect == "absent"
+        keys = (
+            ("step_form.color_level_appear_absent", "step_form.color_level_appear"),
+            ("step_form.color_level_majority_absent", "step_form.color_level_majority"),
+            ("step_form.color_level_entire_absent", "step_form.color_level_entire"),
+        )
+        for i, (absent_key, present_key) in enumerate(keys):
+            self._level_combo.setItemText(i, T(absent_key if absent else present_key))
+        if self._level_combo_label is not None:
+            self._level_combo_label.setText(
+                T("step_form.color_level_label_absent" if absent else "step_form.color_level_label")
+            )
+        if self._min_percent_label is not None:
+            self._min_percent_label.setText(
+                T("step_form.color_min_percent_absent" if absent else "step_form.color_min_percent")
+            )
+
+    def _on_expect_changed(self, _idx):
+        self._expect = self._expect_combo.currentData()
+        self._relabel_levels()
+        self.save()
+        self._list.steps_changed.emit()
 
     def _on_level_changed(self, _idx):
         value = self._level_combo.currentData()
@@ -4696,9 +4970,11 @@ class _ColorDetectStepForm(QWidget):
         self._step.params["roi"] = dict(self._roi)
         self._step.params["point"] = dict(self._point)
         self._step.params["color"] = self._color_edit.text().strip()
+        self._step.params["expect"] = self._expect
         self._step.params["tolerance"] = self._tolerance.value()
         self._step.params["min_percent"] = self._min_percent.value()
         self._step.params["after_delay_ms"] = self._after_delay_raw.value()
+        self._on_fail_editor.save()
 
 
 class _WaitStepForm(QWidget):

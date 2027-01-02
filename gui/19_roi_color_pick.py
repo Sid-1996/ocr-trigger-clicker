@@ -235,6 +235,7 @@ class RoiColorPickDialog(QDialog):
         min_percent: float = 50.0,
         mode: str = "region",
         recapture_cb=None,
+        expect: str = "present",
         parent=None,
     ):
         super().__init__(parent)
@@ -242,6 +243,8 @@ class RoiColorPickDialog(QDialog):
         self.setModal(True)
         self.resize(1040, 700)
         self._mode = mode if mode in ("region", "point") else "region"
+        # present：顏色達到門檻才通過；absent：顏色不足（或該點顏色不同）才通過
+        self._expect = "absent" if expect == "absent" else "present"
         self._bgr = snapshot_bgr
         self._img = bgr_to_qimage(snapshot_bgr)
         h, w = snapshot_bgr.shape[:2]
@@ -310,9 +313,23 @@ class RoiColorPickDialog(QDialog):
         self._need_spin.hide()
         self._level_combo = QComboBox()
         self._level_combo.addItem(T("roi_color_pick.level_auto"), "auto")
-        self._level_combo.addItem(T("roi_color_pick.level_appear"), "appear")
-        self._level_combo.addItem(T("roi_color_pick.level_majority"), "majority")
-        self._level_combo.addItem(T("roi_color_pick.level_entire"), "entire")
+        _absent = self._expect == "absent"
+        self._level_combo.addItem(
+            T("roi_color_pick.level_appear_absent" if _absent else "roi_color_pick.level_appear"),
+            "appear",
+        )
+        self._level_combo.addItem(
+            T(
+                "roi_color_pick.level_majority_absent"
+                if _absent
+                else "roi_color_pick.level_majority"
+            ),
+            "majority",
+        )
+        self._level_combo.addItem(
+            T("roi_color_pick.level_entire_absent" if _absent else "roi_color_pick.level_entire"),
+            "entire",
+        )
         self._level_combo.setCurrentIndex(self._classify_level(float(min_percent)))
 
         self._recapture_btn = QPushButton(T("roi_color_pick.recapture"))
@@ -330,7 +347,15 @@ class RoiColorPickDialog(QDialog):
         pick_row.addWidget(self._hex_label, 1)
         right.addLayout(pick_row)
         if self._mode == "region":
-            right.addWidget(QLabel(T("roi_color_pick.level_label")))
+            right.addWidget(
+                QLabel(
+                    T(
+                        "roi_color_pick.level_label_absent"
+                        if self._expect == "absent"
+                        else "roi_color_pick.level_label"
+                    )
+                )
+            )
             right.addWidget(self._level_combo)
         right.addWidget(self._tuning_toggle)
         right.addWidget(self._tuning_box)
@@ -474,7 +499,16 @@ class RoiColorPickDialog(QDialog):
         pct = self._roi_pct(self._picked)
         need = self._need_spin.value()
         need_text = "%g" % need
-        if pct == 0:
+        if self._expect == "absent":
+            # 反向條件（顏色少於門檻才觸發）：兩種狀態都是「設定有效」，不用 ✗ 嚇使用者
+            key = (
+                "roi_color_pick.verdict_absent_hit"
+                if pct < need
+                else "roi_color_pick.verdict_absent_idle"
+            )
+            self._verdict.setText(T(key))
+            self._verdict.setStyleSheet("color:#4caf50; font-weight:bold;")
+        elif pct == 0:
             # 顏色幾乎沒出現：低門檻也救不了，直接告訴使用者原因與下一步
             self._verdict.setText(T("roi_color_pick.zero_pct"))
             self._verdict.setStyleSheet("color:#e67e22; font-weight:bold;")
@@ -490,6 +524,19 @@ class RoiColorPickDialog(QDialog):
         if self._picked is None:
             return
         pct = self._roi_pct(self._picked)
+        if self._expect == "absent":
+            if pct <= 0:
+                self._verdict.setText(T("roi_color_pick.auto_none_absent"))
+                self._verdict.setStyleSheet("color:#e67e22; font-weight:bold;")
+                return
+            # 界線設在目前占比的 75%：現在不會觸發，顏色掉到界線以下才觸發
+            need = max(1.0, min(99.0, round(pct * 0.75, 1)))
+            self._need_spin.setValue(need)
+            self._verdict.setText(
+                T("roi_color_pick.auto_tuned_absent", need=("%g" % need), pct=pct)
+            )
+            self._verdict.setStyleSheet("color:#4caf50; font-weight:bold;")
+            return
         if pct <= 0:
             # 不再靜默無反應：說明為什麼配不了、下一步怎麼做
             self._verdict.setText(T("roi_color_pick.auto_none"))
@@ -569,10 +616,11 @@ def pick_roi_color_dialog(
     min_percent: float = 50.0,
     mode: str = "region",
     recapture_cb=None,
+    expect: str = "present",
 ) -> Optional[dict]:
     """開啟模態選色對話框；取消回 None，確認回 dict。"""
     dlg = RoiColorPickDialog(
-        snapshot_bgr, roi_px, tolerance, color_hex, min_percent, mode, recapture_cb, parent
+        snapshot_bgr, roi_px, tolerance, color_hex, min_percent, mode, recapture_cb, expect, parent
     )
     dlg.exec()
     return dlg._result

@@ -191,6 +191,9 @@ def rule_preflight(rule: Rule) -> PreflightResult:
             _color = params.get("color", "")
             if not isinstance(_color, str) or not _re.fullmatch(r"#[0-9A-Fa-f]{6}", _color.strip()):
                 _add_problem("invalid_color_detect", idx)
+            # 條件方向：只接受 present / absent；其他值會讓語意不明，直接擋下
+            if params.get("expect", "present") not in ("present", "absent"):
+                _add_problem("invalid_color_detect", idx)
             # 單點模式：點座標必須存在且為 0~1 比例值；(0,0) 是「尚未選點」哨兵
             if params.get("mode", "region") == "point":
                 _point = params.get("point")

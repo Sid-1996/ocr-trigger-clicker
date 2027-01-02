@@ -921,15 +921,29 @@ class TestRunController:
                         region = img[ry:ry2, rx:rx2] if rx2 > rx and ry2 > ry else img
                         fraction = _main_loop_mod._color_match_fraction(region, rgb, tolerance)
                         pct = fraction * 100
-                        if pct >= min_percent:
-                            log.append(
-                                T(
-                                    "test.color_hit",
-                                    idx=idx + 1,
-                                    color=p.get("color", ""),
-                                    percent=f"{pct:.0f}",
+                        expect_absent = p.get("expect", "present") == "absent"
+                        # 反向條件（expect=absent）：顏色少於門檻才算通過
+                        passed = (pct < min_percent) if expect_absent else (pct >= min_percent)
+                        if passed:
+                            if expect_absent:
+                                log.append(
+                                    T(
+                                        "test.color_absent_hit",
+                                        idx=idx + 1,
+                                        color=p.get("color", ""),
+                                        percent=f"{pct:.0f}",
+                                        min_percent=f"{min_percent:.0f}",
+                                    )
                                 )
-                            )
+                            else:
+                                log.append(
+                                    T(
+                                        "test.color_hit",
+                                        idx=idx + 1,
+                                        color=p.get("color", ""),
+                                        percent=f"{pct:.0f}",
+                                    )
+                                )
                             markers.append(
                                 {
                                     "step": idx + 1,
@@ -942,15 +956,26 @@ class TestRunController:
                                 }
                             )
                         else:
-                            log.append(
-                                T(
-                                    "test.color_miss",
-                                    idx=idx + 1,
-                                    color=p.get("color", ""),
-                                    percent=f"{pct:.0f}",
-                                    min_percent=f"{min_percent:.0f}",
+                            if expect_absent:
+                                log.append(
+                                    T(
+                                        "test.color_absent_miss",
+                                        idx=idx + 1,
+                                        color=p.get("color", ""),
+                                        percent=f"{pct:.0f}",
+                                        min_percent=f"{min_percent:.0f}",
+                                    )
                                 )
-                            )
+                            else:
+                                log.append(
+                                    T(
+                                        "test.color_miss",
+                                        idx=idx + 1,
+                                        color=p.get("color", ""),
+                                        percent=f"{pct:.0f}",
+                                        min_percent=f"{min_percent:.0f}",
+                                    )
+                                )
                             _fatal(idx, _dry_fail_fate(p.get("on_fail", "stop")))
                             markers.append(
                                 {
