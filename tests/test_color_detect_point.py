@@ -206,7 +206,7 @@ def test_form_region_mode_shows_level_hides_tuning():
     _lst, form, _step = _form()
     assert form._mode == "region"
     assert not form._roi_row.isHidden()
-    assert not form._level_combo.isHidden()
+    assert not form._level_row.isHidden()
     assert form._tuning_box.isHidden()  # 微調預設收合
     assert form._point_label.isHidden()
 
@@ -236,7 +236,7 @@ def test_form_point_mode_hides_roi_and_level():
     _lst, form, _step = _form({"mode": "point", "color": "#FF0000", "point": {"x": 0.25, "y": 0.5}})
     assert form._mode == "point"
     assert form._roi_row.isHidden()
-    assert form._level_combo.isHidden()
+    assert form._level_row.isHidden()
     assert form._tuning_box.isHidden()
     assert not form._point_label.isHidden()
     assert "25.0%" in form._point_label.text()

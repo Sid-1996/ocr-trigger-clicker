@@ -4298,6 +4298,9 @@ class _TypeTextStepForm(QWidget):
             pass
 
 
+_COLOR_LEVEL_PRESETS = (15.0, 55.0, 90.0)
+
+
 class _OnFailEditor(QWidget):
     """共用「不符合時做什麼（on_fail）」編輯器：可收合，save() 寫回 params["on_fail"]。
 
@@ -4629,7 +4632,10 @@ class _ColorDetectStepForm(QWidget):
         except (TypeError, ValueError):
             self._tolerance.setValue(40)
         self._tolerance.setToolTip(T("step_form.color_tolerance_example"))
+        self._tolerance.editingFinished.connect(self._on_tolerance_edited)
 
+        # 門檻只有一個入口：白話程度下拉（每項自帶數字）＋選「自訂」才出現的數字框。
+        # 不再另設獨立的數字欄位，避免兩個入口各改各的、顯示互相矛盾。
         self._min_percent = _NoWheelDoubleSpin()
         self._min_percent.setRange(0.0, 100.0)
         self._min_percent.setDecimals(1)
@@ -4638,18 +4644,22 @@ class _ColorDetectStepForm(QWidget):
             self._min_percent.setValue(float(p.get("min_percent", 50)))
         except (TypeError, ValueError):
             self._min_percent.setValue(50.0)
+        self._min_percent.setToolTip(T("step_form.color_custom_tooltip"))
+        self._min_percent.editingFinished.connect(self._on_custom_percent_edited)
 
-        # 白話程度：使用者挑「多明顯才繼續」，數字由系統換算（存檔仍為占比）
         self._level_combo = _NoWheelCombo()
-        self._level_combo.addItem(T("step_form.color_level_appear"), 15.0)
-        self._level_combo.addItem(T("step_form.color_level_majority"), 55.0)
-        self._level_combo.addItem(T("step_form.color_level_entire"), 90.0)
-        _mp = self._min_percent.value()
-        self._level_combo.setCurrentIndex(0 if _mp <= 20 else (1 if _mp <= 80 else 2))
-        form.addRow(T("step_form.color_level_label"), self._level_combo)
-        self._level_combo_label = form.labelForField(self._level_combo)
+        for _preset in _COLOR_LEVEL_PRESETS:
+            self._level_combo.addItem("", _preset)
+        self._level_combo.addItem("", "custom")
+        self._level_row = QWidget()
+        _lr = QHBoxLayout(self._level_row)
+        _lr.setContentsMargins(0, 0, 0, 0)
+        _lr.addWidget(self._level_combo, 1)
+        _lr.addWidget(self._min_percent)
+        form.addRow(T("step_form.color_level_label"), self._level_row)
+        self._level_combo_label = form.labelForField(self._level_row)
 
-        # 微調（容差/門檻數字）預設收合：普通使用者不需要懂
+        # 微調（只剩容差）預設收合：普通使用者不需要懂
         self._tuning_expanded = False
         self._tuning_toggle = QPushButton(T("step_form.color_detect_tuning"))
         self._tuning_toggle.setFlat(True)
@@ -4664,8 +4674,6 @@ class _ColorDetectStepForm(QWidget):
         tuning_form = QFormLayout(self._tuning_box)
         tuning_form.setContentsMargins(0, 0, 0, 0)
         tuning_form.addRow(T("step_form.color_tolerance"), self._tolerance)
-        tuning_form.addRow(T("step_form.color_min_percent"), self._min_percent)
-        self._min_percent_label = tuning_form.labelForField(self._min_percent)
         form.addRow(self._tuning_box)
 
         self._point_label = QLabel(self._fmt_point_label())
@@ -4818,7 +4826,7 @@ class _ColorDetectStepForm(QWidget):
         self._roi_row.setVisible(region)
         if self._roi_row_label is not None:
             self._roi_row_label.setVisible(region)
-        self._level_combo.setVisible(region)
+        self._level_row.setVisible(region)
         if self._level_combo_label is not None:
             self._level_combo_label.setVisible(region)
         self._tuning_toggle.setVisible(region)
@@ -4831,23 +4839,35 @@ class _ColorDetectStepForm(QWidget):
         self._tuning_expanded = not self._tuning_expanded
         self._tuning_box.setVisible(self._tuning_expanded)
 
+    def _refresh_custom_text(self):
+        absent = self._expect == "absent"
+        key = "step_form.color_level_custom_absent" if absent else "step_form.color_level_custom"
+        self._level_combo.setItemText(3, T(key, percent=("%g" % self._min_percent.value())))
+
     def _relabel_levels(self):
-        """程度選項的白話文字隨條件方向切換（正向：多明顯才繼續／反向：少到什麼程度才通過）。"""
+        """依條件方向與目前數值刷新下拉文字，選取項對齊實際數值（非預設檔顯示「自訂（xx%）」）。"""
         absent = self._expect == "absent"
         keys = (
-            ("step_form.color_level_appear_absent", "step_form.color_level_appear"),
-            ("step_form.color_level_majority_absent", "step_form.color_level_majority"),
-            ("step_form.color_level_entire_absent", "step_form.color_level_entire"),
+            ("step_form.color_level_appear", "step_form.color_level_appear_absent"),
+            ("step_form.color_level_majority", "step_form.color_level_majority_absent"),
+            ("step_form.color_level_entire", "step_form.color_level_entire_absent"),
         )
-        for i, (absent_key, present_key) in enumerate(keys):
+        for i, (present_key, absent_key) in enumerate(keys):
             self._level_combo.setItemText(i, T(absent_key if absent else present_key))
+        self._refresh_custom_text()
+        val = self._min_percent.value()
+        idx = 3  # 自訂
+        for i, preset in enumerate(_COLOR_LEVEL_PRESETS):
+            if abs(val - preset) < 0.05:
+                idx = i
+                break
+        self._level_combo.blockSignals(True)
+        self._level_combo.setCurrentIndex(idx)
+        self._level_combo.blockSignals(False)
+        self._min_percent.setVisible(idx == 3)
         if self._level_combo_label is not None:
             self._level_combo_label.setText(
                 T("step_form.color_level_label_absent" if absent else "step_form.color_level_label")
-            )
-        if self._min_percent_label is not None:
-            self._min_percent_label.setText(
-                T("step_form.color_min_percent_absent" if absent else "step_form.color_min_percent")
             )
 
     def _on_expect_changed(self, _idx):
@@ -4858,8 +4878,28 @@ class _ColorDetectStepForm(QWidget):
 
     def _on_level_changed(self, _idx):
         value = self._level_combo.currentData()
+        if value == "custom":
+            # 自訂：沿用目前數值，讓使用者直接改旁邊出現的數字框
+            self._min_percent.setVisible(True)
+            self._refresh_custom_text()
+            self.save()
+            self._list.steps_changed.emit()
+            return
         if value is not None:
+            self._min_percent.blockSignals(True)
             self._min_percent.setValue(float(value))
+            self._min_percent.blockSignals(False)
+            self._relabel_levels()
+        self.save()
+        self._list.steps_changed.emit()
+
+    def _on_custom_percent_edited(self):
+        """自訂數字改完：對齊下拉（數字落在預設檔就跳回該檔）、存檔、刷新摘要。"""
+        self._relabel_levels()
+        self.save()
+        self._list.steps_changed.emit()
+
+    def _on_tolerance_edited(self):
         self.save()
         self._list.steps_changed.emit()
 

@@ -254,7 +254,7 @@ def test_form_expect_combo_writes_absent_and_relabels_levels():
     form._expect_combo.setCurrentIndex(form._expect_combo.findData("absent"))
     assert step.params["expect"] == "absent"
     assert form._level_combo.itemText(0) != before  # 程度選項文字換成「少到什麼程度」
-    assert "少於" in form._level_combo.itemText(0)
+    assert "<15%" in form._level_combo.itemText(0)
 
 
 def test_form_expect_roundtrip_save():
@@ -352,4 +352,78 @@ def test_dialog_absent_level_labels_inverted():
     dlg = _roi_color_pick.RoiColorPickDialog(_snapshot(), None, expect="absent")
     texts = [dlg._level_combo.itemText(i) for i in range(dlg._level_combo.count())]
     assert any("少於一半" in t for t in texts)
+    dlg.deleteLater()
+
+
+# ── 門檻單一入口（白話程度下拉＝唯一設定，自訂才出現數字框） ──────────────
+
+
+def test_form_custom_threshold_selects_custom_option_with_real_number():
+    _lst, form, _step = _form({"color": "#FF0000", "min_percent": 35})
+    assert form._level_combo.currentData() == "custom"
+    assert "35%" in form._level_combo.itemText(3)
+    assert not form._min_percent.isHidden()  # 自訂才顯示數字框
+
+
+def test_form_preset_threshold_hides_custom_spin():
+    _lst, form, _step = _form({"color": "#FF0000", "min_percent": 55})
+    assert form._level_combo.currentData() == 55.0
+    assert form._min_percent.isHidden()
+
+
+def test_form_custom_spin_edit_updates_combo_and_saves():
+    _lst, form, step = _form({"color": "#FF0000", "min_percent": 35})
+    form._min_percent.setValue(42.5)
+    form._min_percent.editingFinished.emit()
+    assert step.params["min_percent"] == 42.5
+    assert form._level_combo.currentData() == "custom"
+    assert "42.5%" in form._level_combo.itemText(3)
+
+
+def test_form_custom_spin_snaps_back_to_preset_when_value_matches():
+    _lst, form, _step = _form({"color": "#FF0000", "min_percent": 35})
+    form._min_percent.setValue(90.0)
+    form._min_percent.editingFinished.emit()
+    assert form._level_combo.currentData() == 90.0
+    assert form._min_percent.isHidden()
+
+
+def test_form_tolerance_edit_saves_immediately():
+    _lst, form, step = _form({"color": "#FF0000", "tolerance": 40})
+    form._tolerance.setValue(100)
+    form._tolerance.editingFinished.emit()
+    assert step.params["tolerance"] == 100
+
+
+def test_summary_present_uses_real_number():
+    step = Step(
+        type="color_detect",
+        params={
+            "color": "#51D66D",
+            "min_percent": 35,
+            "roi": {"x": 0.1, "y": 0.1, "w": 0.2, "h": 0.1},
+        },
+    )
+    text = _gui_main._step_summary(step)
+    assert "35%" in text
+
+
+def test_dialog_custom_threshold_selected_and_shows_number():
+    dlg = _roi_color_pick.RoiColorPickDialog(_snapshot(), None, min_percent=35.0)
+    assert dlg._level_combo.currentData() == "custom"
+    assert "35%" in dlg._level_combo.itemText(4)
+    assert not dlg._need_spin.isHidden()
+    dlg.deleteLater()
+
+
+def test_dialog_auto_tune_syncs_combo_to_custom_value():
+    img = np.zeros((100, 100, 3), dtype=np.uint8)
+    img[:, :50] = (0, 0, 255)
+    img[:, 50:] = (0, 255, 0)
+    dlg = _roi_color_pick.RoiColorPickDialog(img, {"x": 0, "y": 0, "w": 100, "h": 100}, 0, "", 50.0)
+    dlg._level_combo.setCurrentIndex(dlg._level_combo.findData("auto"))
+    dlg._on_picked(10, 10)  # 紅色 50% → 自動配 37.5%
+    assert dlg._need_spin.value() == 37.5
+    assert dlg._level_combo.currentData() == "custom"
+    assert "37.5" in dlg._level_combo.itemText(4)
     dlg.deleteLater()

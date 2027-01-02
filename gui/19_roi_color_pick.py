@@ -37,6 +37,7 @@ _HALF = 10  # 放大鏡半徑（裝置像素）
 _CELL = 12  # 放大鏡每格大小
 _THUMB_W = 150  # 整窗縮圖寬度
 _LEVEL_PERCENTS = {"appear": 15.0, "majority": 55.0, "entire": 90.0}
+_LEVEL_PRESETS = tuple(_LEVEL_PERCENTS.values())
 
 
 def bgr_to_qimage(bgr: np.ndarray) -> QImage:
@@ -305,32 +306,24 @@ class RoiColorPickDialog(QDialog):
             lambda: self._tuning_box.setVisible(not self._tuning_box.isVisible())
         )
 
-        # 門檻以白話程度呈現，數字只藏在 need_spin（隱藏狀態持有者）
+        # 門檻只有一個入口：下拉（每項自帶數字）＋選「自訂」才出現的數字框；
+        # need_spin 是數值真相來源，下拉永遠對齊它（不會再出現下拉說 55%、實際 35%）
         self._need_spin = QDoubleSpinBox()
         self._need_spin.setRange(0.0, 100.0)
         self._need_spin.setDecimals(1)
+        self._need_spin.setSuffix("%")
         self._need_spin.setValue(float(min_percent))
-        self._need_spin.hide()
         self._level_combo = QComboBox()
         self._level_combo.addItem(T("roi_color_pick.level_auto"), "auto")
-        _absent = self._expect == "absent"
-        self._level_combo.addItem(
-            T("roi_color_pick.level_appear_absent" if _absent else "roi_color_pick.level_appear"),
-            "appear",
-        )
-        self._level_combo.addItem(
-            T(
-                "roi_color_pick.level_majority_absent"
-                if _absent
-                else "roi_color_pick.level_majority"
-            ),
-            "majority",
-        )
-        self._level_combo.addItem(
-            T("roi_color_pick.level_entire_absent" if _absent else "roi_color_pick.level_entire"),
-            "entire",
-        )
-        self._level_combo.setCurrentIndex(self._classify_level(float(min_percent)))
+        for _lv_key in ("appear", "majority", "entire"):
+            self._level_combo.addItem("", _lv_key)
+        self._level_combo.addItem("", "custom")
+        self._level_row = QWidget()
+        _lr = QHBoxLayout(self._level_row)
+        _lr.setContentsMargins(0, 0, 0, 0)
+        _lr.addWidget(self._level_combo, 1)
+        _lr.addWidget(self._need_spin)
+        self._sync_level_to_need()
 
         self._recapture_btn = QPushButton(T("roi_color_pick.recapture"))
         self._recapture_btn.clicked.connect(self._recapture)
@@ -356,7 +349,7 @@ class RoiColorPickDialog(QDialog):
                     )
                 )
             )
-            right.addWidget(self._level_combo)
+            right.addWidget(self._level_row)
         right.addWidget(self._tuning_toggle)
         right.addWidget(self._tuning_box)
         right.addWidget(self._verdict)
@@ -399,7 +392,7 @@ class RoiColorPickDialog(QDialog):
         layout.addLayout(btn_row)
 
         self._tol_slider.valueChanged.connect(self._on_tolerance_changed)
-        self._need_spin.valueChanged.connect(self._refresh_verdict)
+        self._need_spin.valueChanged.connect(self._on_need_changed)
         self._level_combo.currentIndexChanged.connect(self._on_level_changed)
         self._sync_picked_ui()
         self._refresh_verdict()
@@ -416,12 +409,40 @@ class RoiColorPickDialog(QDialog):
 
     @staticmethod
     def _classify_level(min_percent: float) -> int:
-        """既有數值門檻 → 白話程度選項索引（0=自動,1=出現,2=大部分,3=整個）。"""
-        if min_percent <= 20:
-            return 1
-        if min_percent <= 80:
-            return 2
-        return 3
+        """門檻 → 下拉索引：對上預設三檔回 1/2/3，其餘回 4（自訂）。"""
+        for i, preset in enumerate(_LEVEL_PRESETS, start=1):
+            if abs(min_percent - preset) < 0.05:
+                return i
+        return 4
+
+    def _refresh_level_texts(self):
+        """下拉文字依條件方向切換，每項自帶實際數字；自訂項顯示目前門檻值。"""
+        absent = self._expect == "absent"
+        keys = (
+            ("step_form.color_level_appear", "step_form.color_level_appear_absent"),
+            ("step_form.color_level_majority", "step_form.color_level_majority_absent"),
+            ("step_form.color_level_entire", "step_form.color_level_entire_absent"),
+        )
+        for i, (present_key, absent_key) in enumerate(keys, start=1):
+            self._level_combo.setItemText(i, T(absent_key if absent else present_key))
+        custom_key = (
+            "step_form.color_level_custom_absent" if absent else "step_form.color_level_custom"
+        )
+        self._level_combo.setItemText(4, T(custom_key, percent=("%g" % self._need_spin.value())))
+
+    def _sync_level_to_need(self):
+        """下拉對齊實際門檻：落在預設三檔選該檔，否則選「自訂（xx%）」並顯示數字框。"""
+        idx = self._classify_level(self._need_spin.value())
+        self._level_combo.blockSignals(True)
+        self._level_combo.setCurrentIndex(idx)
+        self._level_combo.blockSignals(False)
+        self._need_spin.setVisible(idx == 4)
+        self._refresh_level_texts()
+
+    def _on_need_changed(self, _value):
+        if self._level_combo.currentData() == "custom":
+            self._refresh_level_texts()
+        self._refresh_verdict()
 
     def _on_level_changed(self, _idx):
         lv = self._level_combo.currentData()
@@ -433,7 +454,16 @@ class RoiColorPickDialog(QDialog):
                 self._verdict.setText(T("roi_color_pick.pick_first"))
                 self._verdict.setStyleSheet("color:#e67e22; font-weight:bold;")
             return
+        if lv == "custom":
+            self._need_spin.setVisible(True)
+            self._refresh_level_texts()
+            self._refresh_verdict()
+            return
+        self._need_spin.blockSignals(True)
         self._need_spin.setValue(_LEVEL_PERCENTS.get(lv, 55.0))
+        self._need_spin.blockSignals(False)
+        self._need_spin.setVisible(False)
+        self._refresh_level_texts()
         self._refresh_verdict()
 
     def _on_tolerance_changed(self, value: int):
@@ -526,12 +556,14 @@ class RoiColorPickDialog(QDialog):
         pct = self._roi_pct(self._picked)
         if self._expect == "absent":
             if pct <= 0:
+                self._sync_level_to_need()
                 self._verdict.setText(T("roi_color_pick.auto_none_absent"))
                 self._verdict.setStyleSheet("color:#e67e22; font-weight:bold;")
                 return
             # 界線設在目前占比的 75%：現在不會觸發，顏色掉到界線以下才觸發
             need = max(1.0, min(99.0, round(pct * 0.75, 1)))
             self._need_spin.setValue(need)
+            self._sync_level_to_need()
             self._verdict.setText(
                 T("roi_color_pick.auto_tuned_absent", need=("%g" % need), pct=pct)
             )
@@ -539,11 +571,13 @@ class RoiColorPickDialog(QDialog):
             return
         if pct <= 0:
             # 不再靜默無反應：說明為什麼配不了、下一步怎麼做
+            self._sync_level_to_need()
             self._verdict.setText(T("roi_color_pick.auto_none"))
             self._verdict.setStyleSheet("color:#e67e22; font-weight:bold;")
             return
         need = max(1.0, min(99.0, round(pct * 0.75, 1)))
         self._need_spin.setValue(need)
+        self._sync_level_to_need()
         self._verdict.setText(T("roi_color_pick.auto_tuned", need=("%g" % need), pct=pct))
         self._verdict.setStyleSheet("color:#4caf50; font-weight:bold;")
 
