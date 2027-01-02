@@ -399,7 +399,7 @@ AHK 移除後，`clicker.ahk` datas 已刪除。新增 `pynput`、`dxcam`、`com
 1. 頂部一行「請下載 XXX（檔名）」，再以分類標題（`### 性能優化`／`### 問題修復`／`### 新功能`）條列。
 2. 每條講「使用者看到什麼變化」，不寫模組名、函式名、毫秒數字（要數字就給體感量級，如「快約 2.6 倍」）。
 3. 主要改版（安裝方式變更等）頂部以引用塊標註英日文下載提示（`> **🌐 English**: ...` ／ `> **🌐 日本語**: ...`），直接展開顯示，無需收合。
-4. 實作細節留 commit message 與 `docs/dev/TECHNICAL.md`，不進 CHANGELOG。來源＝`docs/dev/CHANGELOG.md` 的 `## [v$x.y.z]` 區塊，由 `release.ps1` 解析後寫入 GitHub release；寫法規範見 `AGENTS.md:CHANGELOG 維護`。
+4. 實作細節留 commit message 與 `docs/dev/TECHNICAL.md`，不進 CHANGELOG。來源＝`docs/dev/CHANGELOG.md` 的 `## [v$x.y.z]` 區塊，由 `release.ps1` 解析後寫入 GitHub release；寫法規範見 `docs/dev/RELEASE.md:CHANGELOG 維護`。
 
 ---
 

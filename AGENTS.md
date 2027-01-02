@@ -26,6 +26,7 @@
 | `docs/dev/TECHNICAL.md` | 開發者 | 技術規格與比較表 |
 | `docs/dev/ARCHITECTURE.md` | 開發者 | 系統架構與模組地圖 |
 | `docs/dev/CHANGELOG.md` | 開發者 | 版本記錄 |
+| `docs/dev/RELEASE.md` | 開發者 | 發版／CI／任務鏡像同步流程（按需讀取） |
 | `AGENTS.md` | AI agent | 本檔案 — 工作規範與流程 |
 | `docs/index.html` | 使用者 | 完整教學網站 |
 | `docs/starsavior.html` | 使用者 | StarSavior 遊戲任務頁 |
@@ -36,15 +37,13 @@
 
 每個獨立任務完成後應立即單獨 commit，不得累積多個不相關任務到同一個 commit。若同一輪對話涉及多個檔案的不同修改目的（例如同時改了架構文件又改了授權檔案），必須拆成多次 git add + commit，逐一提交，不要合併成一個 commit message 帶過。
 
-**commit 與 push 分離**：commit 是本地檢查點，照常自動做；**push 到遠端必須先取得使用者明確同意**（預設不做）。理由：push 會讓未經人看過的改動直接公開上 `master` 並可能觸發 CI／發版流程，且推上去後只能靠 revert 收拾，不能像本地 commit 一樣 amend／reset。使用者是 vibe coding，不會逐行看 diff，這個同意關卡是最後的把關。
-
-**add 規則**：不要用 `git add -A`／`git add .`。先 `git status --short` 看過，再只 add 這次任務相關的明確路徑；發現工作區有不是這次改的檔案，留著不要動。
+**commit 自動、push 需使用者同意（預設不推）**；add 與推送的詳細規則統一見「Shell / Git 指令規範 → 提交流程」。
 
 每次完成任何程式碼修改後，**必須主動依序跑完以下檢查清單，不得等待使用者提醒**。使用者是 vibe coding，不會提醒你做這些事——這份清單就是你的提醒：
 
 1. **Lint / 格式化**（本次有改 `.py` 檔才需要，純文件/設定變更跳過）：
    ```powershell
-   pwsh -Command "Set-Location 'C:\Code play first\ocr-trigger-clicker'; uv run ruff check --fix .; uv run ruff format ."
+   pwsh -Command "Set-Location (git rev-parse --show-toplevel); uv run ruff check --fix .; uv run ruff format ."
    ```
    確認無殘留 error 才進下一步。
 
@@ -95,7 +94,7 @@
 
 通過標準：所有組 0 miss、偏差 ≤3px、三模式不得 fallback；模板尺度維持 5 段候選，不因跨解析度退化成 13 段全掃。Bug fix 必須先重現失敗案例，再補對應 T 層；只跑 T1 不可宣稱跨解析度已修好。
 
-4. **add + commit**（自動；**不含 push**）：指令見「Shell / Git 指令規範 → 提交流程」。commit 訊息格式：`feat` / `fix` / `refactor` / `docs` / `chore` + 冒號 + 中文說明。完成後在回覆末尾註明已 commit 的版本（短 hash + 訊息）並問使用者要不要推送——**使用者同意才 push**，不要自己推。
+4. **add + commit**（自動；**不含 push**）：commit 訊息格式：`feat` / `fix` / `refactor` / `docs` / `chore` + 冒號 + 中文說明。add／push 規則與指令見「提交流程」。完成後在回覆末尾註明已 commit 的短 hash 並問使用者要不要推送。
 
    > **pre-commit hook**（2027-01-01 啟用，`core.hooksPath=.githooks`）：每次 commit 會自動執行 `ruff check --fix .` + `ruff format .`，未過則擋下並列出行號與規則（`.githooks/pre-commit`）。被擋下時依訊息修正後重試 commit，不要用 `--no-verify` 繞過；hook 自動修好並重新加入 staged 的檔案屬正常行為。
 
@@ -123,41 +122,45 @@ pwsh 預設 UTF-8，中文不需要額外處理。
 
 ```powershell
 # ✅ 正確：用 pwsh 執行
-pwsh -Command "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Set-Location 'C:\Code play first\ocr-trigger-clicker'; git status"
-pwsh -Command "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Set-Location 'C:\Code play first\ocr-trigger-clicker'; git log --oneline -5"
+pwsh -Command "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Set-Location (git rev-parse --show-toplevel); git status"
+pwsh -Command "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Set-Location (git rev-parse --show-toplevel); git log --oneline -5"
 
 # ❌ 錯誤：直接用 cmd 跑 git，中文會亂碼
 cmd /c "git log --oneline -5"
 ```
 
-### 提交流程
+### 提交流程（add／push 規則唯一來源）
 
-中文 commit 訊息直接用 `-m`（單引號包住，避免引號截斷）；訊息含單引號時才改用 `-F` 暫存檔。
+**commit 是本地檢查點，照常自動做；push 到遠端必須先取得使用者明確同意（預設不做）。** 理由：push 會讓未經人看過的改動直接公開上 `master`，事後只能靠 revert 收拾；使用者是 vibe coding，不會逐行看 diff，這個同意關卡是最後的把關。
 
-**① 本地 commit（每個任務完成後自動做，不 push）**：先看 `git status --short`，只 add 這次任務的明確路徑（不用 `-A`）：
+**add 規則**：不要用 `git add -A`／`git add .`。先 `git status --short` 看過，再只 add 這次任務相關的明確路徑；發現工作區有不是這次改的檔案，留著不要動。中文 commit 訊息直接用 `-m`（單引號包住，避免引號截斷）；訊息含單引號時才改用 `-F` 暫存檔。
+
+**① 本地 commit（每個任務完成後自動做，不 push）**：
 
 ```powershell
 pwsh -Command "
   [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-  Set-Location 'C:\Code play first\ocr-trigger-clicker'
+  Set-Location (git rev-parse --show-toplevel)
   git status --short
   git add 'core/04_rule_engine.py' 'tests/test_rule_engine.py'
   git commit -m 'feat: 中文說明'
 "
 ```
 
-**② 推送到遠端（只有使用者明確同意才做）**：先確認本地分支與遠端同步狀態，再推目前分支：
+**② 推送到遠端（只有使用者明確同意才做）**：先確認要推哪些 commit，再推目前分支；推送前工作區須乾淨、無未提交殘留：
 
 ```powershell
 pwsh -Command "
   [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-  Set-Location 'C:\Code play first\ocr-trigger-clicker'
+  Set-Location (git rev-parse --show-toplevel)
   git log --oneline origin/master..HEAD
   git push origin master
 "
 ```
 
-- 推送前必須：`pytest` 全部通過（若本次有改程式碼），且工作區沒有未提交的殘留。
+**自動把關（`.githooks/`，`core.hooksPath=.githooks`）**
+- `pre-commit`：只對本次暫存的 `.py` 檔執行 `ruff check --fix` + `ruff format`，未過擋下 commit；不要用 `--no-verify` 繞過，hook 自動修好並重新加入 staged 的檔案屬正常行為。
+- `pre-push`：執行 `pytest --no-cov -q`（約 2 分鐘），未過擋下 push。commit 快、push 才付測試成本；CI 另會在 push `master` 後再跑一次 lint + pytest。
 - 例外（不需另行詢問）：`release.ps1` 發版流程自帶的 commit + tag + push。
 
 ### 其他規範
@@ -301,125 +304,11 @@ uv run python sim_task.py --self-check                  # 只驗統計邏輯（�
 
 ---
 
-## 版本管理與發行流程
+## 發版／CI／任務鏡像同步
 
-### 更新架構（Velopack）
+完整流程（Velopack 更新架構、發版流程、CI 打包、Delta、重發、CHANGELOG 寫法、任務 JSON 同步）已移至 **`docs/dev/RELEASE.md`**，需要時再讀，不進每輪常駐上下文。
 
-自動更新由 **Velopack** 框架接管（v0.4.0 起，自製 updater 已拆除）：
-- 用戶端 `core/12_updater.py` 只是薄封裝；檢查／下載／換目錄／重啟全由框架處理
-- feed 位址由 `build.py --feed prod|test` 烘入 `_update_feed.py`（防呆：打包後自動驗證內容）
-  - `prod` = 本庫（正式使用者）；`test` = `ocr-trigger-clicker-release-test`（發版沙箱，直接公開、隨便打靶）
-- 安裝模式：使用者跑 Setup.exe → 安裝至 `%LocalAppData%\OCRTriggerClicker`，此後更新全自動
-- 單一實例防護：雙開會鎖死安裝目錄，第二份啟動即提示退出
-- `latest_version.txt` **凍結於 0.3.0、刻意不動**——舊客戶端讀它永遠顯示「暫無更新」（斷糧），請勿刪除或更新
-
-### 版本資訊
-- `_version.py` — 單一事實來源（`__version__` / `__author__` / `__github__`）
-- `latest_version.txt` — 凍結的歷史檔，僅供 v0.3.x 舊客戶端靜默斷糧用
-
-### 發版流程
-
-**手動準備階段：**
-1. 更新 `docs/dev/CHANGELOG.md`，新增一個 `## [v$x.y.z]` 區塊（Keep a Changelog 格式）
-2. 測試庫打靶（不打擾使用者）：`.\release.ps1 -Version "x.y.z" -FeedTest`
-   - 自動 build → vpk pack → 上傳測試庫並**直接公開**
-3. E2E 驗證（安裝測試庫 Setup.exe 後逐項點擊，2026-08-26 實測通過的清單）：
-   - 檢查更新 → 應找到沙箱上的新版
-   - 按自動更新 → 進度 → app 自動退出並重啟 → 狀態列顯示「已更新至 vX」
-   - 防雙開：再開一次程式 → 第二份應彈「程式已在執行中」後退出
-   - 切換介面語言 → 應自動重啟且語言生效
-4. 失敗 → 修復 → 回到步驟 2
-
-**正式發版：**
-```powershell
-.\release.ps1 -Version "x.y.z"
-```
-
-腳本自動完成：
-1. Pre-flight（uv / gh / **vpk** / git 乾淨度 / tag 衝突）
-2. 解析 CHANGELOG `## [v$x.y.z]` 區塊作為 release notes（缺日期自動補）
-3. 更新 `_version.py` + pyproject version（**不動 latest_version.txt**）
-4. `vpk download github` 取回前版資產（供 delta 計算；首次無前版屬正常）
-5. `uv run python build.py`（PyInstaller + feed 烘入 + 防呆驗證 + `vpk pack`）
-6. git commit（_version.py / pyproject.toml / CHANGELOG）+ tag + push
-7. `vpk upload github` 上傳 Setup.exe／nupkg／releases.win.json 為 **Draft**，再以 `gh release edit` 補 notes
-
-**發版後：**
-- Draft 冒煙測試（下載 Setup.exe 安裝）→ GitHub 頁面按「Publish release」
-- Draft 期間 stable 使用者看不到任何東西；有問題 → `-Force` 重發
-
-### CI 自動打包（GitHub Actions）
-
-`.github/workflows/build.yml`：在 windows-latest 上跑完整打包（PyInstaller → vpk pack），
-產物只上傳成 workflow artifact（保留 7 天），**不上傳 Release、不發佈**。
-
-**觸發方式**
-- 手動：Actions 頁面按「Run workflow」，可選更新 feed（`prod` 正式庫 / `test` 沙箱庫）
-- 自動：推 tag `v*.*.*`（正式版號才會跑，預設 prod feed）
-- 實驗 tag（名稱含 `test`）會自動走 test feed，供打靶用；**用完必須刪掉**
-  （`git push origin --delete <tag>`），別讓雜 tag 留在倉庫
-
-**規則**
-1. **tag 版號必須與 `_version.py` 的 `__version__` 一致**，不一致直接失敗（避免產物版號與程式內版號不同）
-   - 非 `X.Y.Z` 的實驗 tag 以 `_version.py` 為準，不擋回
-2. **Python patch 版釘死 3.13.15**：runner 預設會漂移（3.13.17 → 3.13.18…），
-   每漂移一次產物雜湊就變一次，簽章與重現性都會受影響
-3. **`custom_models/` 從既有 release 的 full nupkg 取回**：該目錄被 gitignore，
-   但 OCR 引擎（`core/02_ocr_engine.py`）需要它；CI 自動從同 feed 的倉庫抓回同一份模型
-4. **delta 基準取自同 feed 倉庫**較舊版的 full nupkg（版本必須比本次舊，否則 vpk 直接失敗）
-5. vpk 版本寫死 `1.2.161`（dotnet tool），套件版本鎖 `uv.lock`（`uv sync --frozen`）
-
-**分工（重要）**
-- CI 只負責「打包 + 驗證 + 產物」，發佈仍走本機 `release.ps1`（版本 bump、tag、upload、Draft）
-- 本機打包保留為備援（CI 掛掉時仍能出包）
-- **目前所有發佈包皆未簽章**：SignPath Foundation 免費簽章申請已於 2026-12-27 遭拒（理由與程式品質無關，為當時專案的公開能見度訊號不足）；README 的 Code Signing Policy 已改為誠實版，不再寫「審核中／尚未啟用」。
-- 日後若再次申請並取得簽章，簽章只作用在 CI 產出的檔案上，簽完再由本機或 CI 上傳 Release
-
-### Delta Update
-
-Velopack 內建處理：`vpk download github` 取回前版後，`vpk pack` 自動產生 delta nupkg；
-用戶端下載失敗或 delta 不適用時框架自動退回 full。無需人工維護 manifest 協定。
-v0.3.0 及更早的免安裝版不在 Velopack 版鏈上，對其永不產生 delta。
-
-### 重發流程
-
-```powershell
-.\release.ps1 -Version "x.y.z" -Force            # 正式庫
-.\release.ps1 -Version "x.y.z" -Force -FeedTest  # 測試庫
-```
-
-`-Force` 自動刪除既有遠端 tag + release 後正常重發。
-
-### CHANGELOG 維護
-
-docs/dev/CHANGELOG.md 是 release notes 的唯一事實來源。
-格式：`## [v$x.y.z] - YYYY-MM-DD`（日期由 `release.ps1` 自動補填）。
-每次發版前手動新增該版本區塊；`release.ps1` 解析後寫入 GitHub release。
-
-**寫法：白話、面向一般玩家、只講使用者有感的結果**（單人維護，不寫開發者細節／不需維護「給開發者」區塊）：
-1. 頂部一行「請下載 XXX（檔名）」，再以分類標題（`### 性能優化`／`### 問題修復`／`### 新功能`）條列。
-2. 每條講「使用者看到什麼變化」，不要寫模組名、函式名、毫秒數字（要數字就給體感量級，如「快約 2.6 倍」）。
-3. 主要改版（安裝方式變更等）頂部以引用塊標註英日文下載提示（`> **🌐 English**: ...` ／ `> **🌐 日本語**: ...`），直接展開顯示，無需收合。
-4. 實作細節留在 commit message 與 `docs/dev/TECHNICAL.md`，不進 CHANGELOG。
-
-## 任務 JSON 同步（GitHub Pages）
-
-本地任務目錄 `%APPDATA%\ocr-trigger-clicker\tasks\` 是唯一事實來源。
-`docs/tasks/` 是 GitHub Pages 提供下載的鏡像，兩者需手動同步。
-
-**流程：**
-1. **比較差異**：用 Python 載入兩邊 JSON，比對 groups/rules 數量、enabled 狀態、step 內容
-2. **覆蓋檔案**：`Copy-Item` 從本地複製到 `docs/tasks/`
-3. **同步 GitHub 討論**：更新 [Discussion #1](https://github.com/Sid-1996/ocr-trigger-clicker/discussions/1) 的原始貼文，把標題與內文的更新日期改為本次同步日期，並確認檔名、任務介紹與下載連結仍符合目前 JSON／任務頁；保留既有使用說明，不要只新增留言。每次同步 StarSavior 任務鏡像都必須完成這一步。
-4. **核對提交內容**：確認 `docs/tasks/` 兩份 StarSavior JSON 與本機來源內容相同；提交時只 stage 本次要同步的任務 JSON 與流程文件，不要把其他工作區修改一起提交。
-5. **提交（推送需同意）**：commit（任務鏡像同步的 commit 訊息：`docs: sync task JSON`）；push 依「提交流程 ②」——先取得使用者同意再推。
-
-**HTML 不再逐次同步：** `docs/starsavior.html` 使用通用性介紹（不寫死群組數、群組名稱、規則清單、enabled 狀態），使用者下載 JSON 後自行啟停調整。因此任務內容更新時**不需要**改 HTML。僅當網頁的整體功能描述本身需要調整（例如新增/移除整個功能類別）時才動 HTML。
-
-**注意：**
-- `.gitignore` 已放行 `!docs/tasks/`，不需要額外處理
-- HTML 下載連結是相對路徑 `tasks/XXX.json`，只要 JSON 檔名不變就不需改链接
-- 體力型/力量型跑馬通常是二選一，使用者自行啟停
+---
 
 ## CodeGraph
 

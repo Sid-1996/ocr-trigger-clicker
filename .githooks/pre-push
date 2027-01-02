@@ -1,0 +1,14 @@
+#!/bin/sh
+# 推送前自動把關：pytest 沒過就擋下這次 push（commit 時只跑 ruff，測試留到推送前跑）
+# 由 AGENTS.md「工作完成規範 → 提交流程」管理；core.hooksPath=.githooks
+
+echo "[把關] 推送前執行 pytest（約 2 分鐘）..."
+
+if ! uv run python -m pytest --no-cov -q; then
+  echo ""
+  echo "[把關] 推送被擋下：測試沒過，請修好再推。"
+  exit 1
+fi
+
+echo "[把關] 測試通過，繼續推送。"
+exit 0
