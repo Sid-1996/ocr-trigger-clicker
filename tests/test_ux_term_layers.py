@@ -1,5 +1,6 @@
 """UX：群組供普通使用者分類整理，13 種步驟分 3 組且字級清楚。"""
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -52,3 +53,20 @@ def test_add_step_menu_grouped_into_three(real_mainwindow):
     grouped = [act.data() for sub in submenus for act in sub.actions()]
     assert len(grouped) == len(set(grouped)) == len(_menu_step_types())
     assert set(grouped) == set(_menu_step_types())
+
+
+def test_every_step_menu_label_has_its_icon(real_mainwindow):
+    """新增步驟的 13 個選項都要有小圖示，與步驟列圖示一致（三語皆然）。"""
+    win = real_mainwindow
+    menus = [b.menu() for b in win.findChildren(QPushButton) if b.menu() is not None]
+    add_menu = next(m for m in menus if any(a.text() == T("step.group.see") for a in m.actions()))
+    icons = _gui._STEP_TYPE_ICONS
+    for sub in [a.menu() for a in add_menu.actions() if isinstance(a.menu(), QMenu)]:
+        for act in sub.actions():
+            assert act.text().startswith(icons[act.data()])
+
+    for lang in ("zh_TW", "en", "ja"):
+        data = json.loads((_root / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        for st in _menu_step_types():
+            label = data[f"step.{st}_label"]
+            assert label.startswith(icons[st]), f"{lang} {st} 少了圖示：{label}"
