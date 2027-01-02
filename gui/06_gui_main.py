@@ -1134,6 +1134,12 @@ ExecutionLogWidget = _execution_log_mod.ExecutionLogWidget
 _start_check_mod = load_sibling("start_check_dialog", "gui/start_check_dialog.py")
 StartCheckDialog = _start_check_mod.StartCheckDialog
 
+_start_card_mod = load_sibling("start_card", "gui/start_card.py")
+StartCardWidget = _start_card_mod.StartCardWidget
+
+_result_bar_mod = load_sibling("result_bar", "gui/result_bar.py")
+ResultBar = _result_bar_mod.ResultBar
+
 _preflight_mod = load_sibling("rule_preflight", "core/rule_preflight.py")
 
 # UX3-02（Drag 舊格式修復）：判定一律以 core 為唯一來源，GUI 不自寫 legacy 狀態機。
@@ -2377,11 +2383,18 @@ class MainWindow(QMainWindow):
         # Right: stacked edit panel (guide / form)
         self._edit_stack = QStackedWidget()
 
-        # -- Page 0: guide --
+        # -- Page 0: 空白起點（首啟三選一）／使用說明 --
         guide_page = QWidget()
         guide_layout = QVBoxLayout(guide_page)
         guide_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        guide_label = QLabel(
+        # 任務裡一條規則都沒有時，先給三條現成的路；有規則後才顯示純文字說明。
+        self._start_card = StartCardWidget()
+        self._start_card.setMinimumWidth(420)
+        self._start_card.import_requested.connect(self._on_task_import)
+        self._start_card.record_requested.connect(self._on_record_clicked)
+        self._start_card.debug_requested.connect(self._switch_to_debug)
+        guide_layout.addWidget(self._start_card)
+        self._guide_label = QLabel(
             T("guide.usage")
             + T("guide.step1")
             + T("guide.step2")
@@ -2394,10 +2407,11 @@ class MainWindow(QMainWindow):
             + T("guide.advanced2")
             + T("guide.advanced3")
         )
-        guide_label.setStyleSheet("color: #666; font-size: 13px;")
-        guide_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        guide_layout.addWidget(guide_label)
+        self._guide_label.setStyleSheet("color: #666; font-size: 13px;")
+        self._guide_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        guide_layout.addWidget(self._guide_label)
         self._edit_stack.addWidget(guide_page)
+        self._update_start_card()
 
         # -- Page 1: step-based edit form --
         scroll = QScrollArea()
@@ -2516,6 +2530,10 @@ class MainWindow(QMainWindow):
         rules_layout.addWidget(self._edit_stack, 2)
 
         outer_layout.addLayout(rules_layout, 1)
+
+        # 統一結果列：啟動結束／規則測試／錄製轉換的結果都留在這裡，不隨彈窗消失。
+        self._result_bar = ResultBar()
+        outer_layout.addWidget(self._result_bar)
 
         self._exec_log_toggle = QPushButton(T("exec_log.toggle"))
         self._exec_log_toggle.setStyleSheet(
@@ -3348,6 +3366,18 @@ class MainWindow(QMainWindow):
             ),
             10000,
         )
+        # 錄製轉換結果留在結果列（原本只在狀態列停 10 秒），並給下一步「開始跑」。
+        self._show_result(
+            "ok",
+            T("result.record_title", rules=len(rules)),
+            T(
+                "result.record_detail",
+                anchored=stats.get("anchored", 0),
+                template=stats.get("template", 0),
+                timing=stats.get("timing", 0),
+            ),
+            [(T("result.action_run"), self._toggle_start)],
+        )
         self._cleanup_converted_sessions(pending)
 
     def _cleanup_converted_sessions(self, session_dirs) -> None:
@@ -4150,7 +4180,36 @@ class MainWindow(QMainWindow):
         self._flush_save()
         self._reapply_group_buttons()
 
+    def _update_start_card(self):
+        """空白任務顯示三選一起點卡；有規則但沒選取時顯示原本的文字說明。"""
+        card = getattr(self, "_start_card", None)
+        guide = getattr(self, "_guide_label", None)
+        if card is None or guide is None:
+            return
+        empty = len(getattr(self, "_rules", None) or []) == 0
+        card.setVisible(empty)
+        guide.setVisible(not empty)
+
+    def _show_result(self, kind: str, title: str, detail: str = "", actions=None):
+        bar = getattr(self, "_result_bar", None)
+        if bar is not None:
+            bar.show_result(kind, title, detail, actions)
+
+    def _open_exec_log(self):
+        """展開執行日誌（結果列的「查看執行日誌」按鈕）。"""
+        self._exec_log_widget.setVisible(True)
+        self._exec_log_toggle.setText(T("exec_log.hide"))
+        timer = getattr(self, "_exec_log_timer", None)
+        if (
+            timer is not None
+            and self._loop is not None
+            and self._loop.is_running
+            and not timer.isActive()
+        ):
+            timer.start(500)
+
     def _show_rule_detail(self, rule: Optional[Rule]):
+        self._update_start_card()
         if rule is None:
             self._edit_stack.setCurrentIndex(0)
             self._saved_label.setVisible(False)
@@ -5267,6 +5326,29 @@ class MainWindow(QMainWindow):
         layout.addWidget(btn_box)
 
         dialog.exec()
+        self._show_test_result_bar(log_text, ctx)
+
+    def _show_test_result_bar(self, log_text: str, ctx: dict):
+        """測試結果關閉後留在結果列：通過與否＋下一步（失敗時可定位回規則）。"""
+        head = log_text.split("\n", 1)[0]
+        locate_actions = None
+        if ctx.get("rule_id"):
+            locate_actions = [
+                (
+                    T("result.action_locate"),
+                    lambda: self.locate_rule_target(
+                        ctx.get("task", ""),
+                        ctx.get("rule_id", ""),
+                        None,
+                        ctx.get("rule_name", ""),
+                    ),
+                )
+            ]
+        if "❌" in log_text:
+            bad_line = next((ln.strip() for ln in log_text.splitlines() if "❌" in ln), head)
+            self._show_result("fail", T("result.test_fail_title"), bad_line, locate_actions)
+        else:
+            self._show_result("ok", T("result.test_pass_title"), head)
 
     # === OCR diagnostic ===
     def _switch_to_debug(self):
@@ -5753,6 +5835,7 @@ class MainWindow(QMainWindow):
             self._exec_log_timer.start(500)
             self._exec_log_widget.setVisible(True)
             self._exec_log_toggle.setText(T("exec_log.hide"))
+            self._result_bar.hide()
         else:
             # 啟動失敗 → 恢復 OCR Debug 閘門與目標視窗選單（啟動前已先關上），
             # 否則兩者會永久停用。
@@ -5773,6 +5856,7 @@ class MainWindow(QMainWindow):
         self._sum_overlay.hide_now()
         if hasattr(self, "_exec_log_timer"):
             self._exec_log_timer.stop()
+        entries = None
         if self._loop:
             entries = self._loop.get_execution_log()
             self._exec_log_widget._populate(entries)
@@ -5783,11 +5867,52 @@ class MainWindow(QMainWindow):
         self._update_edit_enabled(True)
         self._status_bar.showMessage(T("status.stopped"))
         self._update_rule_status()
+        if entries is not None and not getattr(self, "_quitting", False):
+            self._show_run_summary(entries)
         # UX3-01：執行中點擊日誌記下的 pending 定位，停止後自動執行
         pending = getattr(self, "_pending_locate", None)
         if pending is not None:
             self._pending_locate = None
             self.locate_rule_target(*pending)
+
+    def _show_run_summary(self, entries: list[dict]):
+        """啟動停止後把這一輪的結果留在結果列（不再只在狀態列閃一下就沒了）。"""
+        total = len(entries)
+        if total == 0:
+            self._show_result("info", T("result.run_stopped_title"), T("result.run_stopped_empty"))
+            return
+        problems = [e for e in entries if e.get("result") in ("stop", "blocked")]
+        actions = []
+        if problems:
+            first = problems[0]
+            step_idx = first.get("step_idx", -1)
+            if not isinstance(step_idx, int) or isinstance(step_idx, bool):
+                step_idx = -1
+            if first.get("step_type", "") == "background":
+                step_idx = -1
+            actions.append(
+                (
+                    T("result.action_locate_problem"),
+                    lambda e=first, s=step_idx: self.locate_rule_target(
+                        e.get("task", ""), e.get("rule_id", ""), s, e.get("rule_name", "")
+                    ),
+                )
+            )
+        actions.append((T("result.action_open_log"), self._open_exec_log))
+        if problems:
+            self._show_result(
+                "warn",
+                T("result.run_stopped_title"),
+                T("result.run_stopped_problems", total=total, problems=len(problems)),
+                actions,
+            )
+        else:
+            self._show_result(
+                "ok",
+                T("result.run_stopped_title"),
+                T("result.run_stopped_detail", total=total),
+                actions,
+            )
 
     def _on_loop_finished(self, success: bool, msg: str):
         if self._loop is not None:
