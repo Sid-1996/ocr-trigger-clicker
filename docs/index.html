@@ -435,7 +435,7 @@
 <!-- ════════════ Hero ════════════ -->
 <section class="hero">
   <div class="container">
-    <div class="subtitle">Windows 10/11 · 安裝版，自動更新 · 開源 AGPLv3 · <span id="hero-version">v0.4.8</span></div>
+    <div class="subtitle">Windows 10/11 · 安裝版，自動更新 · 開源 AGPLv3 · <span id="hero-version">v0.5.1</span></div>
     <h1>OCR <span class="grad">Trigger</span> Clicker</h1>
     <p class="hero-desc">給一般玩家的免寫程式遊戲自動化工具 — 看畫面文字點兩下就建好規則，或錄製一遍操作自動轉成腳本，自動完成每日任務與重複操作。支援繁中 / English / 日本語介面、圖片比對、前景／後台／混合三種互動方式。</p>
     <div class="actions">
@@ -551,7 +551,7 @@
       <div class="feature-card" data-target="patterns">
         <div class="icon"><svg class="ico-lg"><use href="#i-link"/></svg></div>
         <h3>多步驟流程</h3>
-        <p>每條規則由有序步驟組成：文字偵測、圖片比對、數值比較、數字加總、點擊、按鍵、拖曳、滾輪、等待、規則跳轉與提示訊息。</p>
+        <p>每條規則由有序步驟組成，共 13 種、分成三類好找：① 先找目標（偵測文字、圖片比對、數字比較、顏色偵測、數字加總）、② 再做動作（點擊、按鍵、輸入文字、拖曳、滾輪）、③ 控制流程（等待、跳轉規則、提示訊息）。顏色偵測可從畫面直接選色、一鍵配好門檻，也支援「顏色不足才通過」。</p>
       </div>
       <div class="feature-card" data-target="gametasks">
         <div class="icon"><svg class="ico-lg"><use href="#i-folder"/></svg></div>
@@ -585,9 +585,9 @@
 <section id="screenshots">
   <div class="container">
     <h2>介面截圖</h2>
-    <p class="section-desc">查看目前版本的規則編輯、OCR 診斷、圖片修剪與顏色遮罩操作。</p>
+    <p class="section-desc">規則編輯、OCR 診斷、圖片修剪與顏色遮罩操作示範（截圖為較早版本介面，實際畫面以最新版為準）。</p>
     <figure>
-      <img class="screenshot" src="images/工具介面示範.png" alt="OCR Trigger Clicker v0.4.8 新增規則步驟選單，包含數字加總" loading="lazy">
+      <img class="screenshot" src="images/工具介面示範.png" alt="OCR Trigger Clicker 新增規則步驟選單，包含數字加總" loading="lazy">
       <figcaption>新增規則步驟：可選數字加總、數值比較、圖片比對等操作</figcaption>
     </figure>
     <figure>
@@ -630,6 +630,7 @@
       <li><strong>用 jump 跳轉</strong>：在規則間跳轉（限同群組內），可實現條件分支流程。</li>
       <li><strong>用 compare 做數值判斷</strong>：對 ROI 內的數字做大於／小於／等於判斷。</li>
       <li><strong>用 match_image 圖片比對</strong>：截取圖片後框選偵測 ROI，適合無文字的按鈕辨識。</li>
+      <li><strong>用顏色偵測看顏色</strong>：直接從畫面選色、一鍵配好門檻，可設「達到比例就繼續」或「不足比例才繼續」，適合血條、按鈕亮起或變灰。</li>
       <li><strong>善用常駐監控</strong>：勾選「常駐監控」讓規則每幀都跑，適合做錯誤攔截。</li>
       <li><strong>用錄製當起點</strong>：複雜流程先錄一遍生成規則，再微調偵測文字與點擊位置，比從零開始快很多（點在 UI 文字或圖示上，轉換品質最好）。</li>
     </ul>
@@ -701,7 +702,7 @@
       <h4><svg class="ico"><use href="#i-clap"/></svg> 錄製操作（示範錄製）</h4>
       <p>不知道怎麼設定規則？直接錄一遍，工具自動轉成規則——不用一條條手動設定。</p>
       <ol class="doc-list compact">>
-        <li>選取目標視窗，按「錄製操作」按鈕（或按 <kbd>F9</kbd>）開始錄製。</li>
+        <li>選取目標視窗，按「錄製操作」按鈕（或按 <kbd>F9</kbd>，可在「設定 → 一般」改成其他 F 鍵）開始錄製。</li>
         <li>在遊戲裡正常點擊要做的事情，錄製期間不搶焦點，可照常操作。</li>
         <li>再按一次 <kbd>F9</kbd>（或按「停止」）結束錄製。</li>
         <li>選擇「建立新任務」或「併入既有任務」，每個錄製段會變成一個群組。</li>
@@ -1010,7 +1011,7 @@
     <h2>下載</h2>
     <p class="section-desc">最新穩定版本，歡迎下載使用或貢獻原始碼。</p>
     <div class="download-box">
-      <div class="version" id="dl-version">v0.4.8</div>
+      <div class="version" id="dl-version">v0.5.1</div>
       <div class="meta">Windows 10/11 64-bit · 安裝版，自動更新</div>
       <div class="actions">
         <a href="https://github.com/Sid-1996/ocr-trigger-clicker/releases/latest/download/OCRTriggerClicker-win-Setup.exe" target="_blank" class="btn btn-primary">下載最新版本</a>
@@ -1047,7 +1048,7 @@
       <a href="index.en.html" class="lang-switch" data-set-lang="en" hreflang="en" title="Switch to English">EN</a>
     </div>
     <p style="max-width:720px;margin:0 auto 0.8rem;font-size:0.78rem;color:var(--text-muted);line-height:1.6;">⚠️ 免責聲明：本工具僅供個人自動化重複操作使用。使用前請自行確認符合目標遊戲／軟體的服務條款與所在地法規；因使用本工具而導致的帳號風險、損失或第三方爭議，作者與貢獻者概不負責。</p>
-    <p>&copy; 2024–2026 Sid · Released under the AGPLv3 License</p>
+    <p>&copy; 2024–2027 Sid · Released under the AGPLv3 License</p>
   </div>
 </footer>
 

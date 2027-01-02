@@ -30,7 +30,7 @@ Save the `.json` file somewhere on your PC.
 
 The tool looks like this when opened:
 
-![v0.4.8 Chinese interface with the step menu open](docs/images/工具介面示範.png)
+![Chinese interface with the step menu open (illustrative screenshot)](docs/images/工具介面示範.png)
 
 Find these on screen:
 

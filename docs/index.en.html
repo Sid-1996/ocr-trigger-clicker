@@ -435,7 +435,7 @@
 <!-- ════════════ Hero ════════════ -->
 <section class="hero">
   <div class="container">
-    <div class="subtitle">Windows 10/11 · Installer with auto-update · Open source, AGPLv3 · <span id="hero-version">v0.4.8</span></div>
+    <div class="subtitle">Windows 10/11 · Installer with auto-update · Open source, AGPLv3 · <span id="hero-version">v0.5.1</span></div>
     <h1>OCR <span class="grad">Trigger</span> Clicker</h1>
     <p class="hero-desc">A no-code game automation tool for everyday players — double-click the text on screen and a rule is ready, or record your clicks once and they turn into a script that finishes daily tasks and repetitive work for you. Traditional Chinese / English / Japanese interfaces, image matching, and three interaction modes: foreground, background, and hybrid.</p>
     <div class="actions">
@@ -551,7 +551,7 @@
       <div class="feature-card" data-target="patterns">
         <div class="icon"><svg class="ico-lg"><use href="#i-link"/></svg></div>
         <h3>Multi-step flows</h3>
-        <p>Every rule is made of ordered steps: text detection, image matching, number comparison, sum of numbers, click, key press, drag, scroll wheel, wait, jump to another rule, and notification messages.</p>
+        <p>Every rule is made of ordered steps — 13 types in three clear groups: 1. Find target (text detection, image matching, number comparison, color detection, sum of numbers), 2. Take action (click, key press, type text, drag, scroll wheel), 3. Control flow (wait, jump to another rule, notification). Color detection lets you pick a color straight from the screen, auto-configure the threshold, and even trigger when a color drops below it.</p>
       </div>
       <div class="feature-card" data-target="gametasks">
         <div class="icon"><svg class="ico-lg"><use href="#i-folder"/></svg></div>
@@ -585,9 +585,9 @@
 <section id="screenshots">
   <div class="container">
     <h2>Interface screenshots</h2>
-    <p class="section-desc">See the current version of the rule editor, the OCR diagnosis panel, image cropping, and the color mask tool.</p>
+    <p class="section-desc">See the rule editor, the OCR diagnosis panel, image cropping, and the color mask tool in action (screenshots show an earlier interface; the latest version may look slightly different).</p>
     <figure>
-      <img class="screenshot" src="images/工具介面示範.png" alt="OCR Trigger Clicker v0.4.8 rule step menu, including the sum-of-numbers step" loading="lazy">
+      <img class="screenshot" src="images/工具介面示範.png" alt="OCR Trigger Clicker rule step menu, including the sum-of-numbers step" loading="lazy">
       <figcaption>Adding a rule step: choose an action such as summing numbers, comparing values, or matching images</figcaption>
     </figure>
     <figure>
@@ -630,6 +630,7 @@
       <li><strong>Use jump to branch</strong>: jump between rules (within the same group) to build conditional flows.</li>
       <li><strong>Use compare for value checks</strong>: compare the number inside an ROI as greater than / less than / equal to.</li>
       <li><strong>Use match_image for images</strong>: capture an image and then pick the detection ROI — good for buttons that have no text.</li>
+      <li><strong>Use color detection for colors</strong>: pick a color right from the screen and auto-configure the threshold. Trigger when the color reaches a ratio, or when it drops below one — great for health bars and buttons lighting up or turning gray.</li>
       <li><strong>Use always-on monitoring</strong>: tick “Always monitor” to run the rule every frame — perfect for catching errors.</li>
       <li><strong>Start from a recording</strong>: for a complex flow, record it once to get a rule, then fine-tune the detection text and the click position. That is far faster than starting from zero (clicking on UI text or icons converts with the best quality).</li>
     </ul>
@@ -701,7 +702,7 @@
       <h4><svg class="ico"><use href="#i-clap"/></svg> Record actions (demo recording)</h4>
       <p>Don't know how to set up a rule? Just record it once and the tool turns it into a rule — no step-by-step setup.</p>
       <ol class="doc-list compact">>
-        <li>Select the target window and press the “Record actions” button (or press <kbd>F9</kbd>) to start recording.</li>
+        <li>Select the target window and press the “Record actions” button (or press <kbd>F9</kbd> — you can change it to another F key under Settings → General) to start recording.</li>
         <li>Click normally in the game to do what you want done. Recording does not steal focus, so you can keep working as usual.</li>
         <li>Press <kbd>F9</kbd> again (or press “Stop”) to finish recording.</li>
         <li>Choose “Create new task” or “Merge into existing task”; every recorded segment becomes one group.</li>
@@ -1010,7 +1011,7 @@
     <h2>Download</h2>
     <p class="section-desc">The latest stable version — feel free to download it or contribute to the source.</p>
     <div class="download-box">
-      <div class="version" id="dl-version">v0.4.8</div>
+      <div class="version" id="dl-version">v0.5.1</div>
       <div class="meta">Windows 10/11 64-bit · Installer with auto-update</div>
       <div class="actions">
         <a href="https://github.com/Sid-1996/ocr-trigger-clicker/releases/latest/download/OCRTriggerClicker-win-Setup.exe" target="_blank" class="btn btn-primary">Download the latest version</a>
@@ -1047,7 +1048,7 @@
       <a href="index.html" class="lang-switch" data-set-lang="zh" hreflang="zh-TW" title="切換為繁體中文">中文</a>
     </div>
     <p style="max-width:720px;margin:0 auto 0.8rem;font-size:0.78rem;color:var(--text-muted);line-height:1.6;">⚠️ Disclaimer: this tool is meant for automating repetitive actions for personal use. Before you use it, please check the terms of service of the target game or software and the laws where you live; the author and the contributors cannot be held responsible for account risks, losses, or third-party disputes caused by using this tool.</p>
-    <p>&copy; 2024–2026 Sid · Released under the AGPLv3 License</p>
+    <p>&copy; 2024–2027 Sid · Released under the AGPLv3 License</p>
   </div>
 </footer>
 
