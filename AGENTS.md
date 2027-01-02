@@ -36,6 +36,10 @@
 
 每個獨立任務完成後應立即單獨 commit，不得累積多個不相關任務到同一個 commit。若同一輪對話涉及多個檔案的不同修改目的（例如同時改了架構文件又改了授權檔案），必須拆成多次 git add + commit，逐一提交，不要合併成一個 commit message 帶過。
 
+**commit 與 push 分離**：commit 是本地檢查點，照常自動做；**push 到遠端必須先取得使用者明確同意**（預設不做）。理由：push 會讓未經人看過的改動直接公開上 `master` 並可能觸發 CI／發版流程，且推上去後只能靠 revert 收拾，不能像本地 commit 一樣 amend／reset。使用者是 vibe coding，不會逐行看 diff，這個同意關卡是最後的把關。
+
+**add 規則**：不要用 `git add -A`／`git add .`。先 `git status --short` 看過，再只 add 這次任務相關的明確路徑；發現工作區有不是這次改的檔案，留著不要動。
+
 每次完成任何程式碼修改後，**必須主動依序跑完以下檢查清單，不得等待使用者提醒**。使用者是 vibe coding，不會提醒你做這些事——這份清單就是你的提醒：
 
 1. **Lint / 格式化**（本次有改 `.py` 檔才需要，純文件/設定變更跳過）：
@@ -91,7 +95,7 @@
 
 通過標準：所有組 0 miss、偏差 ≤3px、三模式不得 fallback；模板尺度維持 5 段候選，不因跨解析度退化成 13 段全掃。Bug fix 必須先重現失敗案例，再補對應 T 層；只跑 T1 不可宣稱跨解析度已修好。
 
-4. **add + commit + push**（一次完成）：指令見「Shell / Git 指令規範 → 提交流程」。commit 訊息格式：`feat` / `fix` / `refactor` / `docs` / `chore` + 冒號 + 中文說明。
+4. **add + commit**（自動；**不含 push**）：指令見「Shell / Git 指令規範 → 提交流程」。commit 訊息格式：`feat` / `fix` / `refactor` / `docs` / `chore` + 冒號 + 中文說明。完成後在回覆末尾註明已 commit 的版本（短 hash + 訊息）並問使用者要不要推送——**使用者同意才 push**，不要自己推。
 
    > **pre-commit hook**（2027-01-01 啟用，`core.hooksPath=.githooks`）：每次 commit 會自動執行 `ruff check --fix .` + `ruff format .`，未過則擋下並列出行號與規則（`.githooks/pre-commit`）。被擋下時依訊息修正後重試 commit，不要用 `--no-verify` 繞過；hook 自動修好並重新加入 staged 的檔案屬正常行為。
 
@@ -104,7 +108,7 @@
 1. **檢索先行**：以 `codegraph_explore` 優先，`Grep`/`rg` + `Read` 為備選，檢索相關符號/檔名/文案 key（例如 `rule_requested` / `create_text_rule` / `_on_add_rule` / `T("ocr_debug.create_text_rule")`），有結果即視為已存在。
 2. **有無分流**：檢索為空且已說明檢索式與範圍，方可提案為「新增」；否則一律歸為「已實現/瘦身/撤案」，並在回覆中標註證據定位 `file:line`。
 3. **證據定位**：每項建議必須附 `file:line` 定位，無定位視為未完成。
-4. **與完成度掛鉤**：推測式提案（無檢索/無定位）視為與 `Lint 未過/pytest 未跑` 同級的未完成，不得進入 `add + commit + push`。二次審查時以此為必檢項（見本檔「工作完成規範」延伸）。
+4. **與完成度掛鉤**：推測式提案（無檢索/無定位）視為與 `Lint 未過/pytest 未跑` 同級的未完成，不得進入 `add + commit`。二次審查時以此為必檢項（見本檔「工作完成規範」延伸）。
 
 *Rationale*：診斷主路徑 `gui/09_ocr_debug.py:620 _on_add_rule` → `gui/06_gui_main.py:6486 _on_debug_rule_requested` 的 `detect + click@text_center` 曾被誤判為缺口，補「一鍵成規」屬重複設計；核實可避免重複設計與過度設計。
 
@@ -128,17 +132,33 @@ cmd /c "git log --oneline -5"
 
 ### 提交流程
 
-中文 commit 訊息直接用 `-m`（單引號包住，避免引號截斷）；訊息含單引號時才改用 `-F` 暫存檔：
+中文 commit 訊息直接用 `-m`（單引號包住，避免引號截斷）；訊息含單引號時才改用 `-F` 暫存檔。
+
+**① 本地 commit（每個任務完成後自動做，不 push）**：先看 `git status --short`，只 add 這次任務的明確路徑（不用 `-A`）：
 
 ```powershell
 pwsh -Command "
   [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
   Set-Location 'C:\Code play first\ocr-trigger-clicker'
-  git add -A
+  git status --short
+  git add 'core/04_rule_engine.py' 'tests/test_rule_engine.py'
   git commit -m 'feat: 中文說明'
+"
+```
+
+**② 推送到遠端（只有使用者明確同意才做）**：先確認本地分支與遠端同步狀態，再推目前分支：
+
+```powershell
+pwsh -Command "
+  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+  Set-Location 'C:\Code play first\ocr-trigger-clicker'
+  git log --oneline origin/master..HEAD
   git push origin master
 "
 ```
+
+- 推送前必須：`pytest` 全部通過（若本次有改程式碼），且工作區沒有未提交的殘留。
+- 例外（不需另行詢問）：`release.ps1` 發版流程自帶的 commit + tag + push。
 
 ### 其他規範
 
@@ -392,7 +412,7 @@ docs/dev/CHANGELOG.md 是 release notes 的唯一事實來源。
 2. **覆蓋檔案**：`Copy-Item` 從本地複製到 `docs/tasks/`
 3. **同步 GitHub 討論**：更新 [Discussion #1](https://github.com/Sid-1996/ocr-trigger-clicker/discussions/1) 的原始貼文，把標題與內文的更新日期改為本次同步日期，並確認檔名、任務介紹與下載連結仍符合目前 JSON／任務頁；保留既有使用說明，不要只新增留言。每次同步 StarSavior 任務鏡像都必須完成這一步。
 4. **核對提交內容**：確認 `docs/tasks/` 兩份 StarSavior JSON 與本機來源內容相同；提交時只 stage 本次要同步的任務 JSON 與流程文件，不要把其他工作區修改一起提交。
-5. **提交並推送**：commit + push 上傳（任務鏡像同步的 commit 訊息：`docs: sync task JSON`）。
+5. **提交（推送需同意）**：commit（任務鏡像同步的 commit 訊息：`docs: sync task JSON`）；push 依「提交流程 ②」——先取得使用者同意再推。
 
 **HTML 不再逐次同步：** `docs/starsavior.html` 使用通用性介紹（不寫死群組數、群組名稱、規則清單、enabled 狀態），使用者下載 JSON 後自行啟停調整。因此任務內容更新時**不需要**改 HTML。僅當網頁的整體功能描述本身需要調整（例如新增/移除整個功能類別）時才動 HTML。
 
