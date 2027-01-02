@@ -1,4 +1,4 @@
-"""UX：介面只留「任務 → 步驟」，群組退為自動容器，13 種步驟分 3 組。"""
+"""UX：群組供普通使用者分類整理，13 種步驟分 3 組且字級清楚。"""
 
 import os
 import sys
@@ -19,9 +19,9 @@ _gui = load_sibling("gui_main", "gui/06_gui_main.py")
 T = _gui.T
 
 
-def test_add_group_button_hidden(real_mainwindow):
-    """一般使用者不手動建群組，群組由程式自動維護。"""
-    assert real_mainwindow._add_group_btn.isHidden()
+def test_add_group_button_visible(real_mainwindow):
+    """群組用來分類辨識整理，普通使用者要能直接看到「+ 群組」。"""
+    assert not real_mainwindow._add_group_btn.isHidden()
 
 
 def test_new_rule_auto_joins_default_container(real_mainwindow):
@@ -46,6 +46,9 @@ def test_add_step_menu_grouped_into_three(real_mainwindow):
         T("step.group.do"),
         T("step.group.flow"),
     ]
+    assert "font-size: 14px" in add_menu.styleSheet()
+    for sub in submenus:
+        assert "font-size: 14px" in sub.styleSheet()
     grouped = [act.data() for sub in submenus for act in sub.actions()]
     assert len(grouped) == len(set(grouped)) == len(_menu_step_types())
     assert set(grouped) == set(_menu_step_types())
