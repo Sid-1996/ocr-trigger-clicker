@@ -5876,15 +5876,20 @@ class MainWindow(QMainWindow):
             self.locate_rule_target(*pending)
 
     def _show_run_summary(self, entries: list[dict]):
-        """啟動停止後把這一輪的結果留在結果列（不再只在狀態列閃一下就沒了）。"""
+        """啟動停止後把這一輪的結果留在結果列（不再只在狀態列閃一下就沒了）。
+
+        只有 blocked（預檢判定規則設定有誤、根本沒跑起來）才算問題；
+        stop 是規則照使用者設定的「找不到時」分支正常停下（例如每日任務
+        已完成就停這一組），屬於刻意設計，一律中性呈現、不標警告也不給定位。
+        """
         total = len(entries)
         if total == 0:
             self._show_result("info", T("result.run_stopped_title"), T("result.run_stopped_empty"))
             return
-        problems = [e for e in entries if e.get("result") in ("stop", "blocked")]
+        blocked = [e for e in entries if e.get("result") == "blocked"]
         actions = []
-        if problems:
-            first = problems[0]
+        if blocked:
+            first = blocked[0]
             step_idx = first.get("step_idx", -1)
             if not isinstance(step_idx, int) or isinstance(step_idx, bool):
                 step_idx = -1
@@ -5899,16 +5904,16 @@ class MainWindow(QMainWindow):
                 )
             )
         actions.append((T("result.action_open_log"), self._open_exec_log))
-        if problems:
+        if blocked:
             self._show_result(
                 "warn",
                 T("result.run_stopped_title"),
-                T("result.run_stopped_problems", total=total, problems=len(problems)),
+                T("result.run_stopped_blocked", total=total, blocked=len(blocked)),
                 actions,
             )
         else:
             self._show_result(
-                "ok",
+                "info",
                 T("result.run_stopped_title"),
                 T("result.run_stopped_detail", total=total),
                 actions,

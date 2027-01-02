@@ -1245,14 +1245,14 @@
   "result.action_run": "▶ 開始跑",
   "result.action_locate": "定位到這條規則",
   "result.action_open_log": "查看執行日誌",
-  "result.action_locate_problem": "定位到卡住的步驟",
+  "result.action_locate_problem": "定位到設定有問題的步驟",
   "result.record_title": "已轉成 {rules} 條規則",
   "result.record_detail": "文字定位 {anchored} 步 · 圖片比對 {template} 步 · 固定等待 {timing} 步",
   "result.test_pass_title": "測試通過",
   "result.test_fail_title": "測試沒通過",
   "result.run_stopped_title": "已停止運行",
   "result.run_stopped_detail": "這次共記錄 {total} 步",
-  "result.run_stopped_problems": "這次共記錄 {total} 步，其中 {problems} 步停了下來",
   "result.run_stopped_empty": "這次沒有記錄到任何步驟（可能畫面還沒變化）",
-  "result.close_tooltip": "關閉這則結果"
+  "result.close_tooltip": "關閉這則結果",
+  "result.run_stopped_blocked": "這次共記錄 {total} 步；有 {blocked} 條規則因設定問題沒有執行"
 }

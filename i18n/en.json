@@ -1245,14 +1245,14 @@
   "result.action_run": "▶ Run now",
   "result.action_locate": "Go to this rule",
   "result.action_open_log": "View run log",
-  "result.action_locate_problem": "Go to the stuck step",
+  "result.action_locate_problem": "Go to the misconfigured step",
   "result.record_title": "Converted to {rules} rule(s)",
   "result.record_detail": "Text anchor {anchored} · Image match {template} · Fixed wait {timing}",
   "result.test_pass_title": "Test passed",
   "result.test_fail_title": "Test failed",
   "result.run_stopped_title": "Run stopped",
   "result.run_stopped_detail": "{total} step(s) logged this run",
-  "result.run_stopped_problems": "{total} step(s) logged, {problems} stopped",
   "result.run_stopped_empty": "No steps were logged this run (the screen may not have changed)",
-  "result.close_tooltip": "Dismiss this result"
+  "result.close_tooltip": "Dismiss this result",
+  "result.run_stopped_blocked": "{total} step(s) logged; {blocked} rule(s) skipped due to setup problems"
 }

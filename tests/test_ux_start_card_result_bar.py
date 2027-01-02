@@ -4,7 +4,8 @@
 1. 任務裡一條規則都沒有時，右側顯示三選一卡片（匯入／錄製／OCR 診斷），
    有規則後退回原本的文字說明；三顆按鈕各自接到既有流程。
 2. 啟動停止、規則測試、錄製轉換三種結果都留在同一條結果列上，
-   帶下一步按鈕（定位到卡住的步驟／查看執行日誌／開始跑）。
+   帶下一步按鈕（定位到設定有問題的步驟／查看執行日誌／開始跑）。
+   規則照設定停下的 stop 視為正常，只有 blocked（設定有誤）才標成問題。
 """
 
 import os
@@ -103,23 +104,40 @@ def test_start_card_record_and_debug_buttons_warn_when_no_window(real_mainwindow
 # ── 2. 統一結果列 ─────────────────────────────────────────────────────────
 
 
-def test_run_summary_shows_problem_and_locates(real_mainwindow, monkeypatch):
+def test_run_summary_treats_stop_as_normal(real_mainwindow, monkeypatch):
+    """stop 是規則照「找不到時」設定正常停下，不可標成卡住、也不給定位。"""
     win = real_mainwindow
     located = []
     monkeypatch.setattr(win, "locate_rule_target", lambda *a, **k: located.append(a) or True)
 
-    win._show_run_summary([_entry(), _entry(result="stop", step_idx=2, rule_name="卡住的規則")])
+    win._show_run_summary([_entry(), _entry(result="stop", step_idx=2, rule_name="每日任務已完成")])
     bar = win._result_bar
     assert not bar.isHidden()
     assert bar._title.text() == T("result.run_stopped_title")
-    assert bar._detail.text() == T("result.run_stopped_problems", total=2, problems=1)
+    assert bar._detail.text() == T("result.run_stopped_detail", total=2)
+    assert bar.action_labels() == [T("result.action_open_log")]
+    assert not located
+
+
+def test_run_summary_blocked_marks_problem_and_locates(real_mainwindow, monkeypatch):
+    """只有 blocked（設定有誤、根本沒跑）才算問題，並可定位到那一步。"""
+    win = real_mainwindow
+    located = []
+    monkeypatch.setattr(win, "locate_rule_target", lambda *a, **k: located.append(a) or True)
+
+    win._show_run_summary(
+        [_entry(), _entry(result="blocked", step_idx=2, rule_name="設定壞掉的規則")]
+    )
+    bar = win._result_bar
+    assert bar._title.text() == T("result.run_stopped_title")
+    assert bar._detail.text() == T("result.run_stopped_blocked", total=2, blocked=1)
     assert bar.action_labels() == [
         T("result.action_locate_problem"),
         T("result.action_open_log"),
     ]
 
     bar._action_buttons[0].click()
-    assert located[-1] == ("A", "r1", 2, "卡住的規則")
+    assert located[-1] == ("A", "r1", 2, "設定壞掉的規則")
 
 
 def test_run_summary_open_log_action_expands_log(real_mainwindow):
