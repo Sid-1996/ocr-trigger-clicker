@@ -1,7 +1,7 @@
 import subprocess
 from pathlib import Path
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 __author__ = "Sid"
 __github__ = "https://github.com/Sid-1996/ocr-trigger-clicker"
 
