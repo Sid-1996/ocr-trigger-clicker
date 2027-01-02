@@ -2363,8 +2363,10 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(self._rule_search_empty)
 
         rule_btn_bar = QHBoxLayout()
+        # 群組退為自動容器：新增規則會自動放進預設群組，一般使用者不手動建群組。
         self._add_group_btn = QPushButton(T("main.add_group"))
         self._add_group_btn.setToolTip(T("tooltip.add_group"))
+        self._add_group_btn.setVisible(False)
         self._add_rule_btn = QPushButton(T("main.add_rule"))
         self._add_rule_btn.setToolTip(T("tooltip.add_rule"))
         self._del_rule_btn = QPushButton(T("main.delete"))
@@ -2490,11 +2492,21 @@ class MainWindow(QMainWindow):
             ("jump", T("step.jump_label"), T("step_form.step_jump_desc")),
             ("notify", T("step.notify_label"), T("step_form.step_notify_desc")),
         ]
-        for st, label, tip in step_types:
-            action = add_menu.addAction(label)
-            action.setData(st)
-            action.setToolTip(tip)
-            action.triggered.connect(lambda checked, t=st: self._add_step(t))
+        # 13 種步驟依「先找目標 → 再做動作 → 控制流程」分三組，不再一次倒一長串。
+        step_type_groups = [
+            ("step.group.see", ("detect", "match_image", "compare", "color_detect", "sum")),
+            ("step.group.do", ("click", "key", "type_text", "drag", "scroll")),
+            ("step.group.flow", ("wait", "jump", "notify")),
+        ]
+        step_meta = {st: (label, tip) for st, label, tip in step_types}
+        for group_key, members in step_type_groups:
+            sub_menu = add_menu.addMenu(T(group_key))
+            for st in members:
+                label, tip = step_meta[st]
+                action = sub_menu.addAction(label)
+                action.setData(st)
+                action.setToolTip(tip)
+                action.triggered.connect(lambda checked, t=st: self._add_step(t))
         add_dropdown.setMenu(add_menu)
         edit_layout.addWidget(add_dropdown)
 
