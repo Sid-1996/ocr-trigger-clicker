@@ -4195,19 +4195,6 @@ class MainWindow(QMainWindow):
         if bar is not None:
             bar.show_result(kind, title, detail, actions)
 
-    def _open_exec_log(self):
-        """展開執行日誌（結果列的「查看執行日誌」按鈕）。"""
-        self._exec_log_widget.setVisible(True)
-        self._exec_log_toggle.setText(T("exec_log.hide"))
-        timer = getattr(self, "_exec_log_timer", None)
-        if (
-            timer is not None
-            and self._loop is not None
-            and self._loop.is_running
-            and not timer.isActive()
-        ):
-            timer.start(500)
-
     def _show_rule_detail(self, rule: Optional[Rule]):
         self._update_start_card()
         if rule is None:
@@ -5903,7 +5890,6 @@ class MainWindow(QMainWindow):
                     ),
                 )
             )
-        actions.append((T("result.action_open_log"), self._open_exec_log))
         if blocked:
             self._show_result(
                 "warn",

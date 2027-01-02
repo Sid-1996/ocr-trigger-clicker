@@ -4,7 +4,7 @@
 1. 任務裡一條規則都沒有時，右側顯示三選一卡片（匯入／錄製／OCR 診斷），
    有規則後退回原本的文字說明；三顆按鈕各自接到既有流程。
 2. 啟動停止、規則測試、錄製轉換三種結果都留在同一條結果列上，
-   帶下一步按鈕（定位到設定有問題的步驟／查看執行日誌／開始跑）。
+   帶下一步按鈕（定位到設定有問題的步驟／開始跑）。
    規則照設定停下的 stop 視為正常，只有 blocked（設定有誤）才標成問題。
 """
 
@@ -115,7 +115,7 @@ def test_run_summary_treats_stop_as_normal(real_mainwindow, monkeypatch):
     assert not bar.isHidden()
     assert bar._title.text() == T("result.run_stopped_title")
     assert bar._detail.text() == T("result.run_stopped_detail", total=2)
-    assert bar.action_labels() == [T("result.action_open_log")]
+    assert bar.action_labels() == []
     assert not located
 
 
@@ -131,26 +131,10 @@ def test_run_summary_blocked_marks_problem_and_locates(real_mainwindow, monkeypa
     bar = win._result_bar
     assert bar._title.text() == T("result.run_stopped_title")
     assert bar._detail.text() == T("result.run_stopped_blocked", total=2, blocked=1)
-    assert bar.action_labels() == [
-        T("result.action_locate_problem"),
-        T("result.action_open_log"),
-    ]
+    assert bar.action_labels() == [T("result.action_locate_problem")]
 
     bar._action_buttons[0].click()
     assert located[-1] == ("A", "r1", 2, "設定壞掉的規則")
-
-
-def test_run_summary_open_log_action_expands_log(real_mainwindow):
-    win = real_mainwindow
-    win._show_run_summary([_entry(), _entry()])
-    bar = win._result_bar
-    assert bar._detail.text() == T("result.run_stopped_detail", total=2)
-    assert bar.action_labels() == [T("result.action_open_log")]
-    assert win._exec_log_widget.isHidden()
-
-    bar._action_buttons[0].click()
-    assert not win._exec_log_widget.isHidden()
-    assert win._exec_log_toggle.text() == T("exec_log.hide")
 
 
 def test_run_summary_empty_entries(real_mainwindow):

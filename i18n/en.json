@@ -1244,7 +1244,6 @@
   "start_card.debug_desc": "Open OCR diagnosis, see the text on screen, click one to build a rule",
   "result.action_run": "▶ Run now",
   "result.action_locate": "Go to this rule",
-  "result.action_open_log": "View run log",
   "result.action_locate_problem": "Go to the misconfigured step",
   "result.record_title": "Converted to {rules} rule(s)",
   "result.record_detail": "Text anchor {anchored} · Image match {template} · Fixed wait {timing}",

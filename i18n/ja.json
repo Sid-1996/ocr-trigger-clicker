@@ -1244,7 +1244,6 @@
   "start_card.debug_desc": "OCR 診断を開き、画面の文字をクリックしてルールを作成",
   "result.action_run": "▶ 今すぐ実行",
   "result.action_locate": "このルールへ移動",
-  "result.action_open_log": "実行ログを見る",
   "result.action_locate_problem": "設定に問題があるステップへ移動",
   "result.record_title": "{rules} 件のルールに変換しました",
   "result.record_detail": "文字アンカー {anchored} · 画像照合 {template} · 固定待機 {timing}",
