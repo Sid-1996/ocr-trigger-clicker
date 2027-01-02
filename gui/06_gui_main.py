@@ -5135,6 +5135,42 @@ class MainWindow(QMainWindow):
                 )
         return out
 
+    @staticmethod
+    def _gate_issue(text: str, rule=None) -> dict:
+        """啟動前通用攔截項目；有 rule 時可直接定位到那條規則。"""
+        return {
+            "severity": "blocked",
+            "text": text,
+            "rule_id": getattr(rule, "id", "") if rule is not None else "",
+            "rule_name": getattr(rule, "name", "") if rule is not None else "",
+            "step_idx": None,
+            "background": False,
+        }
+
+    def _collect_start_gate_issues(self) -> list[dict]:
+        """啟動前不需要群組資訊就能判定的攔截原因，一次收齊不擠牙膏。"""
+        out: list[dict] = []
+        if getattr(self, "_is_testing", False):
+            out.append(self._gate_issue(T("status.stop_test_first")))
+        if not self._window_combo.currentText():
+            out.append(self._gate_issue(T("status.no_window")))
+        if getattr(self, "_recorder", None) and self._recorder.is_recording:
+            out.append(self._gate_issue(T("record.stop_recording_first")))
+        if not self._rules:
+            out.append(self._gate_issue(T("status.rule_list_empty")))
+        for rule in self._rules:
+            if rule.enabled and not rule.steps:
+                out.append(self._gate_issue(T("start.check_empty_steps"), rule))
+        return out
+
+    def _show_start_check_dialog(self, issues: list[dict], warnings=None):
+        """顯示單一啟動前檢核清單；使用者選了定位目標則在關窗後跳轉。"""
+        dialog = StartCheckDialog(self, issues, warnings)
+        dialog.exec()
+        target = dialog.selected_target
+        if target:
+            self.locate_rule_target(self._current_task, target[0], target[1], target[2])
+
     def _save_current_rule(self):
         if self._task_load_failed:
             logging.warning("[_save_current_rule] blocked: task load failed")
@@ -5633,43 +5669,21 @@ class MainWindow(QMainWindow):
                 self, T("dialog.task_load_failed"), self._task_load_failed_message()
             )
             return
-        if getattr(self, "_is_testing", False):
-            # B4：規則測試進行中暫不開跑；測試（模擬預覽）與正式執行不得同時疊加
-            QMessageBox.warning(self, T("dialog.warning"), T("status.stop_test_first"))
-            return
         self._window_lost = False
         self._bg_fail_dialog_shown = False
         self._black_fail_dialog_shown = False
+        # 啟動前所有可先判定的攔截原因一次攤平，不擠牙膏（一張清單逐項定位）。
+        gate_issues = self._collect_start_gate_issues()
+        if gate_issues:
+            self._show_start_check_dialog(gate_issues)
+            return
         title = self._window_combo.currentText()
-        if not title:
-            QMessageBox.warning(self, T("dialog.warning"), T("status.no_window"))
-            return
-        if getattr(self, "_recorder", None) and self._recorder.is_recording:
-            QMessageBox.warning(self, T("dialog.warning"), T("record.stop_recording_first"))
-            return
-        if not self._rules:
-            QMessageBox.warning(self, T("dialog.warning"), T("status.rule_list_empty"))
-            return
-        empty_steps = [r.name for r in self._rules if r.enabled and not r.steps]
-        if empty_steps:
-            names = "\n".join(f"  • {n}" for n in empty_steps[:5])
-            suffix = (
-                f"\n  {T('format.import_overflow', count=len(empty_steps) - 5)}"
-                if len(empty_steps) > 5
-                else ""
-            )
-            QMessageBox.warning(
-                self,
-                T("dialog.warning"),
-                T("notif.steps_empty", names=names, suffix=suffix),
-            )
-            return
         if group_ids is None:
             group_ids = self._show_group_selection_dialog()
             if group_ids is None:
                 return
         if not group_ids:
-            QMessageBox.warning(self, T("dialog.warning"), T("status.at_least_one_group"))
+            self._show_start_check_dialog([self._gate_issue(T("status.at_least_one_group"))])
             return
         # 單一啟用群組任務不彈群組確認窗 → 未歸類警告改走狀態列（非阻塞）
         if len([g for g in self._groups if g.enabled]) <= 1:
@@ -5682,13 +5696,9 @@ class MainWindow(QMainWindow):
         issues = self._collect_start_check_issues(group_ids)
         blocked = [it for it in issues if it["severity"] == "blocked"]
         if blocked:
-            dialog = StartCheckDialog(
-                self, blocked, [it for it in issues if it["severity"] != "blocked"]
+            self._show_start_check_dialog(
+                blocked, [it for it in issues if it["severity"] != "blocked"]
             )
-            dialog.exec()
-            target = dialog.selected_target
-            if target:
-                self.locate_rule_target(self._current_task, target[0], target[1], target[2])
             return
         # 後台模式：啟動前先截一張測試幀，全黑 + 非系統管理員 → 彈窗（關鍵防線）
         if self._is_bg_mode():

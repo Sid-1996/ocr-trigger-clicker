@@ -82,14 +82,16 @@ class StartCheckDialog(QDialog):
         badge.setFixedWidth(70)
         h.addWidget(badge)
 
-        step_idx = issue.get("step_idx")
-        if isinstance(step_idx, int) and step_idx >= 0:
-            where = T("start.check_at_step", rule=issue.get("rule_name", ""), n=step_idx + 1)
-        else:
-            where = T("start.check_at_rule", rule=issue.get("rule_name", ""))
-        name_label = QLabel(where)
-        name_label.setStyleSheet("font-weight: bold;")
-        h.addWidget(name_label)
+        locatable = bool(issue.get("rule_id"))
+        if locatable:
+            step_idx = issue.get("step_idx")
+            if isinstance(step_idx, int) and step_idx >= 0:
+                where = T("start.check_at_step", rule=issue.get("rule_name", ""), n=step_idx + 1)
+            else:
+                where = T("start.check_at_rule", rule=issue.get("rule_name", ""))
+            name_label = QLabel(where)
+            name_label.setStyleSheet("font-weight: bold;")
+            h.addWidget(name_label)
 
         if issue.get("background"):
             bg = QLabel(T("start.check_background"))
@@ -100,9 +102,10 @@ class StartCheckDialog(QDialog):
         text_label.setWordWrap(True)
         h.addWidget(text_label, 1)
 
-        btn = QPushButton(T("start.check_locate"))
-        btn.clicked.connect(lambda _checked=False, it=issue: self._choose(it))
-        h.addWidget(btn)
+        if locatable:
+            btn = QPushButton(T("start.check_locate"))
+            btn.clicked.connect(lambda _checked=False, it=issue: self._choose(it))
+            h.addWidget(btn)
         return row
 
     def _choose(self, issue):

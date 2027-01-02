@@ -838,6 +838,8 @@ def test_start_loop_aborts_when_flush_fails(tmp_path, monkeypatch):
             SimpleNamespace(id="g2", enabled=True, rule_ids=[]),
         ],
         _collect_start_check_issues=lambda group_ids: [],
+        _collect_start_gate_issues=lambda: [],
+        _show_start_check_dialog=lambda issues, warnings=None: None,
         _is_bg_mode=lambda: False,
         _current_task="task",
         _save_current_rule=lambda: None,

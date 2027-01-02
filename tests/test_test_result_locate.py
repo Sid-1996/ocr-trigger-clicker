@@ -267,12 +267,24 @@ def test_no_duplicate_test_start(
 
 
 def test_start_blocked_while_testing(
-    real_mainwindow, write_task, make_step, make_rule, qt_app, no_modal
+    real_mainwindow, write_task, make_step, make_rule, qt_app, monkeypatch
 ):
+    shown = []
+
+    class _Recorder:
+        selected_target = None
+
+        def __init__(self, parent, issues=None, warnings=None):
+            shown.append(list(issues or []))
+
+        def exec(self):
+            return 0
+
+    monkeypatch.setattr(_gui, "StartCheckDialog", _Recorder)
     win = _two_task_setup(real_mainwindow, write_task, make_step, make_rule)
     win._set_test_running(True)
     win._start_loop()
-    assert T("status.stop_test_first") in str(no_modal.warned)
+    assert T("status.stop_test_first") in [it["text"] for it in shown[0]]
     assert win._loop is None, "測試在途時不得啟動正式執行"
 
 

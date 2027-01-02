@@ -308,6 +308,19 @@ def real_mainwindow(qt_app, isolated_data_dir, call_recorder, monkeypatch):
     perf_mod = load_sibling("performance_monitor", "core/10_performance_monitor.py")
     monkeypatch.setattr(perf_mod.PerformanceMonitor, "start", lambda self: None)
 
+    # 啟動前檢核对話框是模態的；真實 MainWindow 測試只需要驗證被收齊的項目，
+    # 不開阻塞視窗（需要測真實對話框的測試直接用 qt_app 載入該模組）。
+    class _NoModalStartCheck:
+        def __init__(self, parent, issues=None, warnings=None):
+            self.issues = list(issues or [])
+            self.warnings = list(warnings or [])
+            self.selected_target = None
+
+        def exec(self):
+            return 0
+
+    monkeypatch.setattr(gui, "StartCheckDialog", _NoModalStartCheck)
+
     win = gui.MainWindow()
     win._perf_timer.stop()
     try:

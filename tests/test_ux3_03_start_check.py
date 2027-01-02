@@ -325,6 +325,7 @@ class _FakeStartCheckDialog:
     """假的檢核對話框：記錄收到的問題，不開真實視窗。"""
 
     shown: list = []
+    shown_warnings: list = []
 
     def __init__(self, parent, issues, warnings=None):
         self.issues = list(issues)
@@ -333,6 +334,7 @@ class _FakeStartCheckDialog:
 
     def exec(self):
         type(self).shown.append(self.issues)
+        type(self).shown_warnings.append(self.warnings)
         return 0
 
 
@@ -350,6 +352,7 @@ def start_win(real_mainwindow, monkeypatch):
     monkeypatch.setattr(win, "_is_bg_mode", lambda: False)
     win._task_load_failed = False
     _FakeStartCheckDialog.shown = []
+    _FakeStartCheckDialog.shown_warnings = []
     return win
 
 
@@ -390,3 +393,74 @@ def test_start_loop_clean_task_shows_no_check_dialog(start_win, monkeypatch):
     with pytest.raises(_StopAfterCheck):
         win._start_loop(group_ids=["g1"])
     assert not _FakeStartCheckDialog.shown, "沒有問題時不得顯示檢核清單"
+
+
+def test_start_gates_collected_in_one_checklist(start_win, monkeypatch):
+    """多種啟動前攔截原因一次攤在同一張清單，不再逐個彈窗。"""
+    win = start_win
+    messages = []
+    monkeypatch.setattr(QMessageBox, "warning", staticmethod(lambda *a, **k: messages.append(a)))
+    monkeypatch.setattr(
+        win, "_window_combo", type("_Combo", (), {"currentText": lambda self: ""})()
+    )
+    win._is_testing = True
+    win._recorder = type("_Rec", (), {"is_recording": True})()
+    win._rules = [Rule(id="r-empty", name="空規則", enabled=True, steps=[])]
+    monkeypatch.setattr(_gui, "StartCheckDialog", _FakeStartCheckDialog)
+
+    win._start_loop()
+
+    assert len(_FakeStartCheckDialog.shown) == 1, "所有攔截原因應收斂成一次清單"
+    issues = _FakeStartCheckDialog.shown[0]
+    texts = [it["text"] for it in issues]
+    for key in (
+        "status.stop_test_first",
+        "status.no_window",
+        "record.stop_recording_first",
+        "start.check_empty_steps",
+    ):
+        assert T(key) in texts
+    empty_rule_issue = [it for it in issues if it["text"] == T("start.check_empty_steps")][0]
+    assert empty_rule_issue["rule_id"] == "r-empty"
+    assert empty_rule_issue["rule_name"] == "空規則"
+    assert not messages, "不該再彈零散的啟動前警告窗"
+    assert win._loop is None
+
+
+def test_start_check_dialog_global_issue_has_no_locate_button(qt_app):
+    """全域攔截原因不給定位鈕；有規則的问题仍可定位。"""
+    dlg_mod = load_sibling("start_check_dialog", "gui/start_check_dialog.py")
+    dlg = dlg_mod.StartCheckDialog(
+        None,
+        [
+            {
+                "severity": "blocked",
+                "text": T("status.no_window"),
+                "rule_id": "",
+                "rule_name": "",
+                "step_idx": None,
+            },
+            {
+                "severity": "blocked",
+                "text": T("start.check_empty_steps"),
+                "rule_id": "r-1",
+                "rule_name": "規則A",
+                "step_idx": None,
+            },
+        ],
+    )
+    buttons = [b for b in dlg.findChildren(QPushButton) if b.text() == T("start.check_locate")]
+    assert len(buttons) == 1
+    buttons[0].click()
+    assert dlg.selected_target == ("r-1", None, "規則A")
+    dlg.deleteLater()
+
+
+def test_start_loop_no_group_selected_uses_checklist(start_win, monkeypatch):
+    """沒選群組也并入同一張清單，不再單獨彈警告窗。"""
+    win = start_win
+    win._rules = [_rule([Step(type="wait", params={"ms": 100})])]
+    monkeypatch.setattr(_gui, "StartCheckDialog", _FakeStartCheckDialog)
+    win._start_loop(group_ids=[])
+    assert T("status.at_least_one_group") in [it["text"] for it in _FakeStartCheckDialog.shown[0]]
+    assert win._loop is None

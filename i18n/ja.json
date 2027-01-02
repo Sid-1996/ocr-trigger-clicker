@@ -511,6 +511,7 @@
   "start.check_locate": "このステップへ",
   "start.check_at_step": "{rule}　ステップ {n}",
   "start.check_at_rule": "{rule}　ルール全体",
+  "start.check_empty_steps": "ステップがまだありません。先にステップを1つ以上追加してください。",
   "start.check_background": "バックグラウンド監視",
   "bg_capture.black_admin_warn": "バックグラウンドキャプチャに失敗しました。管理者として実行してみてください！",
   "bg_capture.black_admin_title": "バックグラウンドキャプチャに失敗",
