@@ -54,11 +54,10 @@
    ```
    把 `<改動的檔案路徑>` 換成實際修改的檔案（例如 `core/04_rule_engine.py`）。單行 trivial 變更、或該檔案本來就沒有 self-check，跳過。不要依賴任何寫死的檔名清單——用「這次改了什麼檔」來判斷，而不是查表。self-check 以可斷言、非互動的 `__main__` 為限（Qt overlay／主視窗啟動器、無 `__main__` 的檔跳過，例如 `core/10_performance_monitor.py`）。
 
-   同時跑 pytest 套件（`tests/` 對應的 `test_*.py`，或整個套件冒煙）：
-   ```powershell
-   uv run python -m pytest --no-cov -q
-   ```
-   改 `core/` 邏輯後不跑 pytest 視為未完成。對應範圍除了實體 import，也含 `tests/conftest.py` 的 fixture／factory（`make_main_loop` / `tmp_tasks_dir`）落點；改含 `T()` 的 `.py` 或 `i18n/*.json` 時加跑 `tests/test_i18n.py`。整合測試（`test_ocr_merge` / `test_prematch_equiv` / `test_template_cache`）需本機 RapidOCR model 且在無 model 環境會自動 skip；對應測試因環境 skip 時改用該模組 self-check 補位並在回覆明說，不當作綠燈。
+   pytest 依改動分級，**不對小改動跑全套**（全套約 2 分鐘，收益集中在核心改動）：
+   - **小改動**（`i18n/*.json`、純文案／圖示／單一 widget 樣式）：只跑對應 `tests/test_*.py`；改含 `T()` 的 `.py` 或 `i18n/*.json` 時加跑 `tests/test_i18n.py`。
+   - **核心／跨模組／發版**（`core/` 邏輯、`tests/conftest.py` 的 fixture／factory、輸入／座標／引擎）：跑全套 `uv run python -m pytest --no-cov -q`，未跑視為未完成。
+   整合測試（`test_ocr_merge` / `test_prematch_equiv` / `test_template_cache`）需本機 RapidOCR model 且在無 model 環境會自動 skip；對應測試因環境 skip 時改用該模組 self-check 補位並在回覆明說，不當作綠燈。
 
 測試速度紅線：整套 `pytest` 的標準時間約 2 分鐘（實測約 125 秒）。實境截圖幀清單集中在 `tests/data_frames.py`（新增截圖：ASCII 檔名 → 加入 `ALL_FRAMES`；新增截圖不入版控，只在本地；既有 `tests/data/` 已入庫的基準幀除外），**預設只跑 `CORE_FRAMES`**；全量 12 幀會讓 OCR 整合測試約翻倍（約 +50s），只在需要時設 `OTC_FULL_FRAMES=1` 跑，不要讓預設路徑變慢。
 
@@ -160,7 +159,7 @@ pwsh -Command "
 
 **自動把關（`.githooks/`，`core.hooksPath=.githooks`）**
 - `pre-commit`：只對本次暫存的 `.py` 檔執行 `ruff check --fix` + `ruff format`，未過擋下 commit；不要用 `--no-verify` 繞過，hook 自動修好並重新加入 staged 的檔案屬正常行為。
-- `pre-push`：執行 `pytest --no-cov -q`（約 2 分鐘），未過擋下 push。commit 快、push 才付測試成本；CI 另會在 push `master` 後再跑一次 lint + pytest。
+- `pre-push`：不設測試把關（push 交給 push `master` 後的 CI 跑 lint + pytest）；本地依上方分級跑對應測試即可，避免小改動為全套測試付兩分鐘。
 - 例外（不需另行詢問）：`release.ps1` 發版流程自帶的 commit + tag + push。
 
 ### 其他規範
